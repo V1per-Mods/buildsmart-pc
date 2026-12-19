@@ -297,11 +297,11 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
               {lang === 'ru' ? 'Популярные баттлы CPU:' : 'Hot CPU Matchups:'}
             </span>
             {[
-              { label: 'Ryzen 9800X3D vs Core Ultra 9 285K', a: 'r7-9800x3d', b: 'ultra-9-285k' },
-              { label: 'Ryzen 9950X3D vs i9-14900K', a: 'r9-9950x3d', b: 'i9-14900k' },
+              { label: 'Ryzen 9850X3D vs Core Ultra 9 285K', a: 'r7-9850x3d', b: 'ultra-9-285k' },
+              { label: 'Ryzen 9850X3D vs Ryzen 9800X3D', a: 'r7-9850x3d', b: 'r7-9800x3d' },
+              { label: 'Core Ultra 5 250K Plus vs Ryzen 7600X', a: 'ultra-5-250k-plus', b: 'r5-7600x' },
               { label: 'Xeon E5-2680 v4 vs Ryzen 5 5600', a: 'xeon-e5-2680v4', b: 'r5-5600' },
               { label: 'Athlon 3000G vs i3-12100F', a: 'athlon-3000g', b: 'i3-12100f' },
-              { label: 'Ryzen 5 7500F vs i5-14400F', a: 'r5-7500f', b: 'i5-14400f' },
             ].map((m) => (
               <button
                 key={m.label}

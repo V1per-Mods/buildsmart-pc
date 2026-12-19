@@ -13,25 +13,25 @@ import {
   Wand2,
   Zap,
 } from 'lucide-react';
-import { CurrencyCode, Language, PcBuild } from '../types/hardware';
+import { CurrencyCode, Language, PcBuild, UserPreferences } from '../types/hardware';
 import { CURRENCIES, formatPrice } from '../data/currencies';
-import { AdvisorGoal, analyzeBuild, recommendBuildByBudget } from '../utils/autoMatch';
+import { AdvisorGoal, DEFAULT_PREFS, analyzeBuild, recommendBuildByBudget } from '../utils/autoMatch';
 import { t } from '../data/i18n';
 
 interface AdvisorProps {
-  currency: CurrencyCode;
-  lang: Language;
+  prefs: UserPreferences;
   onApplyBuild: (b: PcBuild) => void;
 }
 
-export const SmartAdvisorView: React.FC<AdvisorProps> = ({ currency, lang, onApplyBuild }) => {
-  const [budgetUsd, setBudgetUsd] = useState(1400);
+export const SmartAdvisorView: React.FC<AdvisorProps> = ({ prefs, onApplyBuild }) => {
+  const { currency, lang } = prefs;
+  const [budgetUsd, setBudgetUsd] = useState(2600);
   const [goal, setGoal] = useState<AdvisorGoal>('gaming');
 
-  const recommended = useMemo(() => recommendBuildByBudget(budgetUsd, goal), [budgetUsd, goal]);
-  const analysis = useMemo(() => analyzeBuild(recommended), [recommended]);
+  const recommended = useMemo(() => recommendBuildByBudget(budgetUsd, goal, prefs), [budgetUsd, goal, prefs]);
+  const analysis = useMemo(() => analyzeBuild(recommended, prefs), [recommended, prefs]);
 
-  const quickBudgetsUsd = [350, 650, 1000, 1500, 2400, 3800];
+  const quickBudgetsUsd = [450, 950, 1800, 2800, 4500, 9500];
 
   return (
     <div className="space-y-6">
@@ -62,12 +62,12 @@ export const SmartAdvisorView: React.FC<AdvisorProps> = ({ currency, lang, onApp
             </div>
             <input
               type="range"
-              min={250}
-              max={4500}
+              min={300}
+              max={11000}
               step={50}
               value={budgetUsd}
               onChange={(e) => setBudgetUsd(Number(e.target.value))}
-              className="w-full accent-cyan-400 cursor-pointer"
+              className="w-full accent-emerald-400 cursor-pointer"
             />
             <div className="flex flex-wrap gap-1.5">
               {quickBudgetsUsd.map((b) => (
@@ -159,14 +159,14 @@ export const SmartAdvisorView: React.FC<AdvisorProps> = ({ currency, lang, onApp
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           {[
-            { k: 'GPU', v: analysis.parts.gpu.name, p: analysis.parts.gpu.priceUsd },
-            { k: 'CPU', v: `${analysis.parts.cpu.name} (${analysis.parts.cpu.socket})`, p: analysis.parts.cpu.priceUsd },
-            { k: 'Motherboard', v: analysis.parts.motherboard.name, p: analysis.parts.motherboard.priceUsd },
-            { k: 'RAM', v: analysis.parts.ram.name, p: analysis.parts.ram.priceUsd },
-            { k: 'PSU', v: analysis.parts.psu.name, p: analysis.parts.psu.priceUsd },
-            { k: 'Cooler', v: analysis.parts.cooler.name, p: analysis.parts.cooler.priceUsd },
-            { k: 'SSD', v: analysis.parts.ssd.name, p: analysis.parts.ssd.priceUsd },
-            { k: 'Case', v: analysis.parts.pcCase.name, p: analysis.parts.pcCase.priceUsd },
+            { k: 'GPU', v: analysis.parts.gpu.name, p: analysis.partPrices.gpu },
+            { k: 'CPU', v: `${analysis.parts.cpu.name} (${analysis.parts.cpu.socket})`, p: analysis.partPrices.cpu },
+            { k: 'Motherboard', v: analysis.parts.motherboard.name, p: analysis.partPrices.motherboard },
+            { k: 'RAM', v: analysis.parts.ram.name, p: analysis.partPrices.ram },
+            { k: 'PSU', v: analysis.parts.psu.name, p: analysis.partPrices.psu },
+            { k: 'Cooler', v: analysis.parts.cooler.name, p: analysis.partPrices.cooler },
+            { k: 'SSD', v: analysis.parts.ssd.name, p: analysis.partPrices.ssd },
+            { k: 'Case', v: analysis.parts.pcCase.name, p: analysis.partPrices.pcCase },
           ].map((part) => (
             <div key={part.k} className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
               <div className="text-[10px] font-mono text-cyan-400 uppercase">{part.k}</div>
@@ -195,21 +195,20 @@ export const SmartAdvisorView: React.FC<AdvisorProps> = ({ currency, lang, onApp
 
 interface GarageProps {
   savedBuilds: PcBuild[];
-  currency: CurrencyCode;
-  lang: Language;
+  prefs: UserPreferences;
   onLoadBuild: (b: PcBuild) => void;
   onDeleteBuild: (id: string) => void;
 }
 
 export const GarageView: React.FC<GarageProps> = ({
   savedBuilds,
-  currency,
-  lang,
+  prefs,
   onLoadBuild,
   onDeleteBuild,
 }) => {
+  const { currency, lang } = prefs;
   const exportJson = (b: PcBuild) => {
-    const analysis = analyzeBuild(b);
+    const analysis = analyzeBuild(b, prefs);
     const data = JSON.stringify({ build: b, summary: { totalUsd: analysis.totalPriceUsd, watts: analysis.estimatedWatts } }, null, 2);
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -240,7 +239,7 @@ export const GarageView: React.FC<GarageProps> = ({
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {savedBuilds.map((b) => {
-            const a = analyzeBuild(b);
+            const a = analyzeBuild(b, prefs);
             return (
               <motion.div
                 key={b.id}

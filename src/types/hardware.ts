@@ -1,5 +1,24 @@
-export type Language = 'ru' | 'en';
-export type CurrencyCode = 'RUB' | 'USD' | 'EUR' | 'UAH';
+export type Language = 'en' | 'ru';
+export type CurrencyCode = 'USD' | 'EUR' | 'GBP' | 'RUB' | 'UAH' | 'JPY';
+export type PriceMode = 'street2026' | 'msrp';
+export type XboxThemeId = 'xbox-emerald' | 'obsidian-carbon' | 'rdna-crimson' | 'blackwell-cyber' | 'xeon-gold';
+export type FloatIntensity = 'calm' | 'smooth' | 'ultra';
+
+export interface UserPreferences {
+  lang: Language;
+  currency: CurrencyCode;
+  priceMode: PriceMode;
+  marketAdjustmentPct: number; // -40 to +60
+  taxPct: number;              // 0 to 25
+  ocPct: number;               // -15 to +25 (affects FPS & TDP)
+  kwhCostUsd: number;          // 0.05 to 0.60
+  dailyHours: number;          // 1 to 16
+  xboxTheme: XboxThemeId;
+  accentHex: string;
+  floatIntensity: FloatIntensity;
+  tileScale: number;           // 0.85 to 1.15
+  customPricesUsd: Record<string, number>; // manual price overrides per part ID
+}
 
 export type GpuBrand = 'NVIDIA' | 'AMD';
 export type CpuBrand = 'Intel' | 'AMD';
@@ -30,9 +49,10 @@ export interface Gpu {
   busWidth: number;
   boostClockMhz: number;
   tdpW: number;
-  priceUsd: number;
-  rasterScore: number; // 0-1000 scale (RTX 5090 = 1000)
-  rtScore: number;     // 0-1000 scale
+  priceUsd: number;     // REAL December 2026 street/retail price
+  msrpUsd?: number;     // Original launch MSRP for comparison
+  rasterScore: number;  // 0-1000 scale (RTX 5090 = 1000)
+  rtScore: number;      // 0-1000 scale
   aiTops: number;
   timeSpy: number;
   steelNomad: number;
@@ -41,13 +61,14 @@ export interface Gpu {
   pcie: string;
   tier: 'Flagship' | 'Enthusiast' | 'High-End' | 'Mid-Range' | 'Budget' | 'Legacy';
   prototype3dId?: string;
+  isCustom?: boolean;
 }
 
 export interface Cpu {
   id: string;
   name: string;
   brand: CpuBrand;
-  family: string; // e.g., "Core Ultra 200", "Xeon E5", "Ryzen 9000X3D", "Athlon"
+  family: string;
   socket: SocketType;
   memoryType: MemoryType;
   year: number;
@@ -57,9 +78,10 @@ export interface Cpu {
   boostGhz: number;
   l3CacheMb: number;
   tdpW: number;
-  priceUsd: number;
-  gamingScore: number;      // 0-1000 (9800X3D/9950X3D = 1000)
-  productivityScore: number;// 0-1000
+  priceUsd: number;     // REAL December 2026 street price
+  msrpUsd?: number;     // Launch MSRP
+  gamingScore: number;  // 0-1000 (9850X3D = 1000)
+  productivityScore: number;
   cinebenchST: number;
   cinebenchMT: number;
   geekbenchST: number;
@@ -68,6 +90,7 @@ export interface Cpu {
   hasX3D?: boolean;
   tier: 'Flagship' | 'Enthusiast' | 'High-End' | 'Mid-Range' | 'Budget' | 'Ultra-Budget';
   prototype3dId?: string;
+  isCustom?: boolean;
 }
 
 export interface Motherboard {
@@ -83,6 +106,7 @@ export interface Motherboard {
   vrmPhases: string;
   wifi: boolean;
   priceUsd: number;
+  msrpUsd?: number;
   tier: 'Budget' | 'Mid' | 'High' | 'Flagship';
 }
 
@@ -95,6 +119,7 @@ export interface RamKit {
   speedMhz: number;
   latency: string;
   priceUsd: number;
+  msrpUsd?: number;
   tier: 'Budget' | 'Mid' | 'High' | 'Flagship';
 }
 
@@ -107,6 +132,7 @@ export interface PsuUnit {
   atx31: boolean;
   modular: boolean;
   priceUsd: number;
+  msrpUsd?: number;
 }
 
 export interface CoolerUnit {
@@ -116,6 +142,7 @@ export interface CoolerUnit {
   type: 'Air' | 'AIO 240' | 'AIO 360';
   maxTdpW: number;
   priceUsd: number;
+  msrpUsd?: number;
 }
 
 export interface SsdUnit {
@@ -126,6 +153,7 @@ export interface SsdUnit {
   interfaceType: 'NVMe PCIe 5.0' | 'NVMe PCIe 4.0' | 'NVMe PCIe 3.0' | 'SATA III';
   readMBs: number;
   priceUsd: number;
+  msrpUsd?: number;
 }
 
 export interface CaseUnit {
@@ -135,6 +163,7 @@ export interface CaseUnit {
   formFactor: 'Mid-Tower' | 'Full-Tower' | 'mATX Compact';
   airflow: 'Ultra Airflow' | 'High Airflow' | 'Balanced';
   priceUsd: number;
+  msrpUsd?: number;
 }
 
 export interface PcBuild {
@@ -147,6 +176,7 @@ export interface PcBuild {
   psuId: string;
   coolerId: string;
   ssdId: string;
+  ssdCount?: number; // 1 to 4 drives for freedom
   caseId: string;
   createdAt?: string;
 }
@@ -167,7 +197,7 @@ export interface BuildPreset {
 export interface StoreOffer {
   storeId: string;
   storeName: string;
-  region: 'RU' | 'US';
+  region: 'US' | 'EU' | 'RU';
   priceUsd: number;
   inStock: boolean;
   deliveryRu: string;
@@ -182,13 +212,13 @@ export interface GameTitle {
   genreRu: string;
   genreEn: string;
   year: number;
-  baseFps1080Ultra: number; // reference FPS for RTX 5090 + 9800X3D at 1080p Ultra Native
-  cpuWeight: number;        // 0.1 (GPU heavy) to 0.85 (CPU esports)
+  baseFps1080Ultra: number;
+  cpuWeight: number;
   vram1080Gb: number;
   vram1440Gb: number;
   vram4kGb: number;
   supportsRT: boolean;
-  rtPenalty: number;        // multiplier when RT enabled (e.g. 0.58)
+  rtPenalty: number;
   accent: string;
 }
 
@@ -209,9 +239,20 @@ export interface Prototype3D {
   vramOrCache: string;
   accentColor: string;
   secondaryColor: string;
-  shroudStyle: 'fe-dual' | 'triple-rgb' | 'blower' | 'amd-ref-triple' | 'dual-compact' | 'chiplet-amd' | 'cpu-am5' | 'cpu-lga1851' | 'cpu-lga1700' | 'cpu-xeon' | 'cpu-athlon';
+  shroudStyle:
+    | 'fe-dual'
+    | 'triple-rgb'
+    | 'blower'
+    | 'amd-ref-triple'
+    | 'dual-compact'
+    | 'chiplet-amd'
+    | 'cpu-am5'
+    | 'cpu-lga1851'
+    | 'cpu-lga1700'
+    | 'cpu-xeon'
+    | 'cpu-athlon';
   fanCount?: number;
-  hasPins?: boolean; // PGA pins (Athlon) vs LGA pads
+  hasPins?: boolean;
   chipletCount?: number;
   warrantySealText: string;
   hotspots: {

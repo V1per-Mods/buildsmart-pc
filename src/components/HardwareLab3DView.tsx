@@ -29,7 +29,16 @@ interface Props {
   lang: Language;
   isDesktop: boolean;
   initialProtoId?: string;
+  initialHostSpecs?: {
+    hostname: string;
+    platform: string;
+    cpuModel: string;
+    cpuCores: number;
+    totalRamGb: number;
+    freeRamGb: number;
+  };
   onOpenMirrorModal: () => void;
+  onDirectInstall: () => void;
 }
 
 interface LayerState {
@@ -45,7 +54,9 @@ export const HardwareLab3DView: React.FC<Props> = ({
   lang,
   isDesktop,
   initialProtoId,
+  initialHostSpecs,
   onOpenMirrorModal,
+  onDirectInstall,
 }) => {
   const [filterCat, setFilterCat] = useState<'ALL' | 'NVIDIA' | 'AMD-GPU' | 'CPU'>('ALL');
   const [selectedId, setSelectedId] = useState<string>(initialProtoId || PROTOTYPES_3D[0].id);
@@ -72,7 +83,7 @@ export const HardwareLab3DView: React.FC<Props> = ({
     cpuCores: number;
     totalRamGb: number;
     freeRamGb: number;
-  } | null>(null);
+  } | null>(initialHostSpecs || null);
 
   useEffect(() => {
     if (initialProtoId && PROTOTYPES_3D.some((p) => p.id === initialProtoId)) {
@@ -194,12 +205,18 @@ export const HardwareLab3DView: React.FC<Props> = ({
                 <motion.button
                   whileHover={{ scale: 1.04 }}
                   whileTap={{ scale: 0.97 }}
-                  onClick={onOpenMirrorModal}
-                  className="px-6 py-3.5 rounded-xl font-display font-bold text-sm text-slate-950 bg-gradient-to-r from-amber-300 via-cyan-300 to-emerald-300 hover:brightness-110 transition shadow-[0_0_30px_-6px_rgba(0,229,255,0.65)] flex items-center gap-2 cursor-pointer"
+                  onClick={onDirectInstall}
+                  className="px-6 py-3.5 rounded-full font-display font-bold text-sm text-black bg-emerald-400 hover:bg-emerald-300 transition shadow-[0_0_32px_-6px_rgba(34,197,94,0.75)] flex items-center gap-2 cursor-pointer"
                 >
                   <Download className="w-5 h-5" />
                   {t(lang, 'downloadViaMirror')}
                 </motion.button>
+                <button
+                  onClick={onOpenMirrorModal}
+                  className="px-5 py-3.5 rounded-full font-display font-semibold text-xs text-white bg-white/10 hover:bg-white/20 border border-white/20 transition cursor-pointer"
+                >
+                  {t(lang, 'downloadMirror2')}
+                </button>
               </div>
             </div>
 

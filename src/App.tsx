@@ -8,12 +8,17 @@ import {
   Download,
   Gamepad2,
   Globe,
+  Home,
   Lock,
   MonitorCheck,
   Scale,
-  Wrench,
+  Sliders,
+  Sparkles,
+  Trophy,
 } from 'lucide-react';
-import { BuildSmartLogo } from './components/BuildSmartLogo';
+import { XboxDynamicBg } from './components/XboxDynamicBg';
+import { XboxGuideDrawer } from './components/XboxGuideDrawer';
+import { XboxHomeView, XboxTabId } from './components/XboxHomeView';
 import { BuilderView } from './components/BuilderView';
 import { FpsCalculatorView } from './components/FpsCalculatorView';
 import { CompareView } from './components/CompareView';
@@ -21,39 +26,54 @@ import { HardwareLab3DView } from './components/HardwareLab3DView';
 import { GarageView, SmartAdvisorView } from './components/AdvisorAndGarageView';
 import { StoreModal } from './components/StoreModal';
 import { MirrorDownloadModal } from './components/MirrorDownloadModal';
-import { CurrencyCode, Language, PcBuild } from './types/hardware';
+import { Cpu as CpuType, CurrencyCode, Gpu as GpuType, PcBuild, UserPreferences } from './types/hardware';
 import { CURRENCIES } from './data/currencies';
 import { t } from './data/i18n';
 import {
+  DEFAULT_PREFS,
+  DESKTOP_MIRRORS,
+  analyzeBuild,
   autoMatchBuild,
   decodeBuildFromHash,
+  detectDesktopMode,
   encodeBuildToHash,
   getCpuById,
   getGpuById,
 } from './utils/autoMatch';
 
-type TabId = 'builder' | 'fps' | 'compare' | 'lab3d' | 'advisor' | 'garage';
-
-const STORAGE_KEY = 'buildsmart_saved_builds_2026';
+const STORAGE_BUILDS_KEY = 'buildsmart_saved_builds_2026_v2';
+const STORAGE_PREFS_KEY = 'buildsmart_xbox_prefs_2026_v2';
 
 export function App() {
-  const isDesktop = Boolean(window.buildSmartDesktop?.isDesktop);
+  const desktopInfo = useMemo(() => detectDesktopMode(), []);
+  const isDesktop = desktopInfo.isDesktop;
 
-  const [lang, setLang] = useState<Language>('ru');
-  const [currency, setCurrency] = useState<CurrencyCode>('RUB');
-  const [activeTab, setActiveTab] = useState<TabId>('builder');
+  const [prefs, setPrefs] = useState<UserPreferences>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_PREFS_KEY);
+      if (raw) return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+    } catch {}
+    return DEFAULT_PREFS;
+  });
+
+  const [activeTab, setActiveTab] = useState<XboxTabId>('home');
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [spotAccent, setSpotAccent] = useState<string>(prefs.accentHex);
   const [labProtoId, setLabProtoId] = useState<string | undefined>(undefined);
+  const [customCpus, setCustomCpus] = useState<CpuType[]>([]);
+  const [customGpus, setCustomGpus] = useState<GpuType[]>([]);
+  const [clockText, setClockText] = useState('');
+  const [xboxToast, setXboxToast] = useState<{ title: string; subtitle: string } | null>(null);
 
-  // Current active PC build (default: Team Red / RTX 5070 Ti or RX 9070 XT balanced 2026 build, or decoded from URL hash)
   const [build, setBuild] = useState<PcBuild>(() => {
     const shared = decodeBuildFromHash(window.location.hash);
     if (shared) return shared;
-    return autoMatchBuild('r7-9800x3d', 'rx-9070-xt', 'BuildSmart 2026 Gaming Pro');
+    return autoMatchBuild('r7-9850x3d', 'rx-9070-xt', 'BuildSmart 2026 Apex');
   });
 
   const [savedBuilds, setSavedBuilds] = useState<PcBuild[]>(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_BUILDS_KEY);
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -71,14 +91,85 @@ export function App() {
   const [shareFeedback, setShareFeedback] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState(false);
 
+  // Persist prefs & apply live Xbox CSS focus accent variables
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedBuilds));
+      localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(prefs));
+    } catch {}
+    document.documentElement.style.setProperty('--xbox-accent', prefs.accentHex);
+    document.documentElement.style.setProperty('--xbox-accent-glow', `${prefs.accentHex}88`);
+    document.documentElement.lang = prefs.lang;
+  }, [prefs]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_BUILDS_KEY, JSON.stringify(savedBuilds));
     } catch {}
   }, [savedBuilds]);
 
-  const activeCpu = useMemo(() => getCpuById(build.cpuId), [build.cpuId]);
-  const activeGpu = useMemo(() => getGpuById(build.gpuId), [build.gpuId]);
+  // Live Xbox Top-Right System Clock
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      setClockText(
+        now.toLocaleTimeString(prefs.lang === 'ru' ? 'ru-RU' : 'en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      );
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 15000);
+    return () => clearInterval(timer);
+  }, [prefs.lang]);
+
+  // Xbox Guide Hotkey ('G') + Escape
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      if (e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        setGuideOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        setGuideOpen(false);
+        setMirrorModalOpen(false);
+        setStoreModal((s) => ({ ...s, open: false }));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const showToast = (title: string, subtitle: string) => {
+    setXboxToast({ title, subtitle });
+    setTimeout(() => setXboxToast(null), 3800);
+  };
+
+  // Direct 1-Click .EXE Installer download!
+  const triggerDirectInstall = () => {
+    const a = document.createElement('a');
+    a.href = DESKTOP_MIRRORS.directInstallerUrl;
+    a.download = DESKTOP_MIRRORS.directInstallerName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+
+    showToast(
+      prefs.lang === 'ru' ? 'Прямая установка запущена!' : 'Direct Install Started!',
+      prefs.lang === 'ru'
+        ? `Загружается ${DESKTOP_MIRRORS.directInstallerName} — запустите файл для 3D Лаборатории`
+        : `Downloading ${DESKTOP_MIRRORS.directInstallerName} — run to install & unlock 3D Lab`
+    );
+  };
+
+  const activeCpu = useMemo(() => getCpuById(build.cpuId, customCpus), [build.cpuId, customCpus]);
+  const activeGpu = useMemo(() => getGpuById(build.gpuId, customGpus), [build.gpuId, customGpus]);
+  const liveAnalysis = useMemo(
+    () => analyzeBuild(build, prefs, customCpus, customGpus),
+    [build, prefs, customCpus, customGpus]
+  );
 
   const handleSaveBuild = () => {
     const entry: PcBuild = {
@@ -89,6 +180,10 @@ export function App() {
     };
     setSavedBuilds((prev) => [entry, ...prev]);
     setSaveFeedback(true);
+    showToast(
+      prefs.lang === 'ru' ? 'Сборка сохранена в My Rigs!' : 'Rig Saved to My Rigs!',
+      entry.name
+    );
     setTimeout(() => setSaveFeedback(false), 1800);
   };
 
@@ -98,66 +193,117 @@ export function App() {
       window.history.replaceState(null, '', hash);
       navigator.clipboard?.writeText(window.location.href).catch(() => {});
       setShareFeedback(true);
+      showToast(
+        prefs.lang === 'ru' ? 'Ссылка на сборку скопирована!' : 'Share Link Copied!',
+        window.location.href.slice(0, 56) + '...'
+      );
       setTimeout(() => setShareFeedback(false), 2000);
     }
   };
 
-  const navItems: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }>; badge?: string }[] = [
-    { id: 'builder', label: t(lang, 'navBuilder'), icon: Cpu },
-    { id: 'fps', label: t(lang, 'navFps'), icon: Gamepad2 },
-    { id: 'compare', label: t(lang, 'navCompare'), icon: Scale },
-    { id: 'lab3d', label: t(lang, 'nav3d'), icon: Box, badge: isDesktop ? 'PRO' : 'EXE' },
-    { id: 'advisor', label: t(lang, 'navAdvisor'), icon: Bot },
+  const xboxQuickIcons: {
+    id: XboxTabId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: string;
+  }[] = [
+    { id: 'home', label: t(prefs.lang, 'navHome'), icon: Home },
+    { id: 'builder', label: t(prefs.lang, 'navBuilder'), icon: Cpu },
+    { id: 'fps', label: t(prefs.lang, 'navFps'), icon: Gamepad2 },
+    { id: 'compare', label: t(prefs.lang, 'navCompare'), icon: Scale },
+    { id: 'lab3d', label: t(prefs.lang, 'nav3d'), icon: Box, badge: isDesktop ? 'PRO' : 'EXE' },
+    { id: 'advisor', label: t(prefs.lang, 'navAdvisor'), icon: Bot },
     {
       id: 'garage',
-      label: t(lang, 'navGarage'),
+      label: t(prefs.lang, 'navGarage'),
       icon: Bookmark,
       badge: savedBuilds.length > 0 ? String(savedBuilds.length) : undefined,
     },
   ];
 
   return (
-    <div className="min-h-screen bg-[#06080F] bg-cyber-grid text-slate-100 flex flex-col">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#06080F]/85 backdrop-blur-xl">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <button
-            onClick={() => setActiveTab('builder')}
-            className="text-left cursor-pointer"
-          >
-            <BuildSmartLogo subtitle={t(lang, 'brandSub')} />
-          </button>
+    <div className="min-h-screen text-slate-100 flex flex-col relative">
+      {/* Live Xbox Series X|S Dynamic Floating Background */}
+      <XboxDynamicBg
+        theme={prefs.xboxTheme}
+        spotAccent={activeTab === 'home' ? spotAccent : prefs.accentHex}
+        floatIntensity={prefs.floatIntensity}
+      />
 
-          {/* Desktop Navigation */}
-          <nav className="hidden xl:flex items-center gap-1 p-1 rounded-xl bg-slate-900/80 border border-slate-800">
-            {navItems.map((item) => {
+      {/* ==================== XBOX TOP STATUS BAR (1-to-1 Console Header) ==================== */}
+      <header className="sticky top-0 z-40 px-4 sm:px-6 pt-3 pb-2">
+        <div className="max-w-[1480px] mx-auto flex items-center justify-between gap-3">
+          {/* LEFT: Xbox Profile Sphere + Gamertag + Build Power Score (Opens Xbox Guide!) */}
+          <motion.button
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => setGuideOpen(true)}
+            className="flex items-center gap-3 px-3 py-2 rounded-full xbox-acrylic hover:border-emerald-400/60 transition cursor-pointer shrink-0"
+          >
+            <div className="relative">
+              <div
+                className="w-10 h-10 rounded-full flex items-center justify-center font-display font-extrabold text-sm text-black shadow-lg"
+                style={{
+                  backgroundColor: prefs.accentHex,
+                  boxShadow: `0 0 22px ${prefs.accentHex}85`,
+                }}
+              >
+                BS
+              </div>
+              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#0B0D10]" />
+            </div>
+            <div className="text-left hidden sm:block pr-2">
+              <div className="font-display font-bold text-sm text-white leading-none flex items-center gap-1.5">
+                BuildSmart
+                <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded-full">
+                  DEC 2026
+                </span>
+              </div>
+              <div className="text-[11px] font-mono text-slate-300 mt-1 flex items-center gap-1.5">
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-white/15 text-[9px] font-bold text-white">
+                  G
+                </span>
+                <span>{liveAnalysis.powerGamerscore.toLocaleString()}</span>
+                <span className="text-slate-500">•</span>
+                <span className="text-emerald-400">{isDesktop ? 'Desktop Pro' : 'Guide [G]'}</span>
+              </div>
+            </div>
+          </motion.button>
+
+          {/* CENTER: Iconic Xbox Floating Circular Quick-Icon Navigation Strip */}
+          <nav className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full xbox-acrylic">
+            {xboxQuickIcons.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                    active ? 'text-white' : 'text-slate-400 hover:text-slate-200'
+                  className={`relative px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                    active ? 'text-black' : 'text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   {active && (
                     <motion.div
-                      layoutId="activeNavPill"
-                      transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                      className="absolute inset-0 rounded-lg bg-gradient-to-r from-cyan-500/25 to-emerald-500/20 border border-cyan-400/45"
+                      layoutId="xboxCenterPill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        backgroundColor: prefs.accentHex,
+                        boxShadow: `0 0 22px -2px ${prefs.accentHex}`,
+                      }}
                     />
                   )}
-                  <Icon className="w-3.5 h-3.5 relative z-10 text-cyan-300" />
+                  <Icon className={`w-4 h-4 relative z-10 ${active ? 'text-black' : 'text-slate-200'}`} />
                   <span className="relative z-10">{item.label}</span>
                   {item.badge && (
                     <span
-                      className={`relative z-10 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
-                        item.badge === 'EXE'
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : item.badge === 'PRO'
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-cyan-500/20 text-cyan-200'
+                      className={`relative z-10 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold ${
+                        active
+                          ? 'bg-black/25 text-black'
+                          : item.badge === 'EXE'
+                          ? 'bg-amber-500/25 text-amber-300'
+                          : 'bg-emerald-500/25 text-emerald-300'
                       }`}
                     >
                       {item.badge}
@@ -166,96 +312,136 @@ export function App() {
                 </button>
               );
             })}
+
+            <button
+              onClick={() => setGuideOpen(true)}
+              title="Customize Xbox OS & Freedom Settings (G)"
+              className="p-2 rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
+            >
+              <Sliders className="w-4 h-4" />
+            </button>
           </nav>
 
-          {/* Right Controls: Currency, Lang, Desktop .EXE Mirror CTA */}
-          <div className="flex items-center gap-2">
-            {/* Currency Switcher */}
-            <select
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-              aria-label="Currency"
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700/80 text-xs font-mono font-semibold text-emerald-300 cursor-pointer focus:outline-none focus:border-cyan-400"
-            >
-              {Object.values(CURRENCIES).map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+          {/* RIGHT: Live Xbox System Clock + Currency + Lang + Direct Install .EXE */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-full xbox-acrylic text-xs font-mono">
+              <select
+                value={prefs.currency}
+                onChange={(e) => setPrefs((p) => ({ ...p, currency: e.target.value as CurrencyCode }))}
+                aria-label="Currency"
+                className="bg-transparent text-emerald-300 font-bold focus:outline-none cursor-pointer"
+              >
+                {Object.values(CURRENCIES).map((c) => (
+                  <option key={c.code} value={c.code} className="bg-[#0B0D10] text-white">
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <span className="text-white/20">|</span>
+              <button
+                onClick={() => setPrefs((p) => ({ ...p, lang: p.lang === 'en' ? 'ru' : 'en' }))}
+                className="text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer"
+              >
+                <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                {prefs.lang.toUpperCase()}
+              </button>
+              <span className="text-white/20">|</span>
+              <span className="text-white font-semibold">{clockText}</span>
+            </div>
 
-            {/* Language Switcher */}
-            <button
-              onClick={() => setLang((l) => (l === 'ru' ? 'en' : 'ru'))}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-mono font-semibold text-slate-200 flex items-center gap-1 transition cursor-pointer"
-            >
-              <Globe className="w-3.5 h-3.5 text-cyan-400" />
-              {lang.toUpperCase()}
-            </button>
-
-            {/* Download .EXE or Desktop Active Pill */}
             {isDesktop ? (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-semibold">
                 <MonitorCheck className="w-4 h-4" />
-                {t(lang, 'desktopActive')}
+                <span className="hidden sm:inline">{t(prefs.lang, 'desktopActive')}</span>
               </span>
             ) : (
               <motion.button
-                whileHover={{ scale: 1.04 }}
+                whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.96 }}
-                onClick={() => setMirrorModalOpen(true)}
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-display font-bold text-xs flex items-center gap-1.5 shadow-[0_0_20px_-5px_rgba(0,229,255,0.65)] hover:brightness-110 transition cursor-pointer"
+                onClick={triggerDirectInstall}
+                className="px-4 py-2 rounded-full font-display font-bold text-xs text-black flex items-center gap-1.5 shadow-lg transition cursor-pointer"
+                style={{
+                  backgroundColor: prefs.accentHex,
+                  boxShadow: `0 0 24px -4px ${prefs.accentHex}`,
+                }}
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>{t(lang, 'downloadExe')}</span>
+                <Download className="w-4 h-4" />
+                <span>{t(prefs.lang, 'downloadExe')}</span>
               </motion.button>
             )}
           </div>
         </div>
 
-        {/* Mobile / Tablet Nav Bar */}
-        <div className="xl:hidden border-t border-slate-800/70 px-3 py-2 flex gap-1.5 overflow-x-auto">
-          {navItems.map((item) => {
+        {/* Mobile / Tablet Floating Pill Row */}
+        <div className="lg:hidden mt-2.5 flex gap-1.5 overflow-x-auto pb-1">
+          {xboxQuickIcons.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition cursor-pointer ${
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition cursor-pointer ${
                   active
-                    ? 'bg-cyan-500/20 border-cyan-400/50 text-white'
-                    : 'bg-slate-900/70 border-slate-800 text-slate-400'
+                    ? 'bg-emerald-400 border-emerald-300 text-black'
+                    : 'xbox-acrylic text-slate-300'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 text-cyan-300" />
+                <Icon className="w-3.5 h-3.5" />
                 {item.label}
-                {item.id === 'lab3d' && !isDesktop && <Lock className="w-3 h-3 text-amber-400" />}
+                {item.id === 'lab3d' && !isDesktop && <Lock className="w-3 h-3" />}
               </button>
             );
           })}
+          <button
+            onClick={() => setGuideOpen(true)}
+            className="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold xbox-acrylic text-emerald-300 flex items-center gap-1 cursor-pointer"
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            Guide
+          </button>
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
+      {/* ==================== MAIN FLOATING STAGE ==================== */}
+      <main className="flex-1 max-w-[1480px] w-full mx-auto px-4 sm:px-6 py-4">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
+            initial={{ opacity: 0, y: 14, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.99 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
           >
+            {activeTab === 'home' && (
+              <XboxHomeView
+                build={build}
+                prefs={prefs}
+                isDesktop={isDesktop}
+                onNavigate={setActiveTab}
+                onApplyPreset={(cpuId, gpuId, name) =>
+                  setBuild(autoMatchBuild(cpuId, gpuId, name, customCpus, customGpus))
+                }
+                onDirectInstall={triggerDirectInstall}
+                onOpenGuide={() => setGuideOpen(true)}
+                onSpotAccentChange={setSpotAccent}
+              />
+            )}
+
             {activeTab === 'builder' && (
               <BuilderView
                 build={build}
                 setBuild={setBuild}
-                currency={currency}
-                lang={lang}
+                prefs={prefs}
+                setPrefs={setPrefs}
+                customCpus={customCpus}
+                customGpus={customGpus}
+                onAddCustomCpu={(c) => setCustomCpus((prev) => [c, ...prev])}
+                onAddCustomGpu={(g) => setCustomGpus((prev) => [g, ...prev])}
                 onOpenStore={(partName, priceUsd, isLegacy = false) =>
                   setStoreModal({ open: true, partName, priceUsd, isLegacy })
                 }
+                onOpenGuide={() => setGuideOpen(true)}
                 onSaveBuild={handleSaveBuild}
                 onShareBuild={handleShareBuild}
                 onJumpToFps={() => setActiveTab('fps')}
@@ -269,18 +455,23 @@ export function App() {
             )}
 
             {activeTab === 'fps' && (
-              <FpsCalculatorView cpu={activeCpu} gpu={activeGpu} lang={lang} />
+              <FpsCalculatorView
+                cpu={activeCpu}
+                gpu={activeGpu}
+                prefs={prefs}
+                setPrefs={setPrefs}
+              />
             )}
 
             {activeTab === 'compare' && (
               <CompareView
-                currency={currency}
-                lang={lang}
+                currency={prefs.currency}
+                lang={prefs.lang}
                 onSelectForBuild={(kind, id) => {
                   const next =
                     kind === 'gpu'
-                      ? autoMatchBuild(build.cpuId, id, build.name)
-                      : autoMatchBuild(id, build.gpuId, build.name);
+                      ? autoMatchBuild(build.cpuId, id, build.name, customCpus, customGpus)
+                      : autoMatchBuild(id, build.gpuId, build.name, customCpus, customGpus);
                   setBuild(next);
                   setActiveTab('builder');
                 }}
@@ -289,17 +480,18 @@ export function App() {
 
             {activeTab === 'lab3d' && (
               <HardwareLab3DView
-                lang={lang}
+                lang={prefs.lang}
                 isDesktop={isDesktop}
                 initialProtoId={labProtoId}
+                initialHostSpecs={desktopInfo.hostSpecs}
                 onOpenMirrorModal={() => setMirrorModalOpen(true)}
+                onDirectInstall={triggerDirectInstall}
               />
             )}
 
             {activeTab === 'advisor' && (
               <SmartAdvisorView
-                currency={currency}
-                lang={lang}
+                prefs={prefs}
                 onApplyBuild={(recommended) => {
                   setBuild(recommended);
                   setActiveTab('builder');
@@ -310,8 +502,7 @@ export function App() {
             {activeTab === 'garage' && (
               <GarageView
                 savedBuilds={savedBuilds}
-                currency={currency}
-                lang={lang}
+                prefs={prefs}
                 onLoadBuild={(b) => {
                   setBuild(b);
                   setActiveTab('builder');
@@ -325,48 +516,58 @@ export function App() {
         </AnimatePresence>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-800/80 bg-slate-950/60 mt-10">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
-          <div className="flex items-center gap-3">
-            <BuildSmartLogo compact />
-            <span>
-              BuildSmart v2.6.0 • {lang === 'ru' ? 'База комплектующих на Декабрь 2026 (RTX 50, RX 9000, Ryzen 9000X3D, Core Ultra, Xeon, Athlon)' : 'Hardware DB Dec 2026 (RTX 50, RX 9000, Ryzen 9000X3D, Core Ultra, Xeon, Athlon)'}
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 font-mono text-slate-300">
-              <Wrench className="w-3.5 h-3.5 text-cyan-400" />
-              {isDesktop ? t(lang, 'desktopActive') : t(lang, 'webEdition')}
-            </span>
-            {!isDesktop && (
-              <button
-                onClick={() => setMirrorModalOpen(true)}
-                className="text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer"
-              >
-                {t(lang, 'downloadExe')}
-              </button>
-            )}
-          </div>
-        </div>
-      </footer>
+      {/* Xbox Achievement-Style Floating Toast Notification */}
+      <AnimatePresence>
+        {xboxToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 40, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 30, scale: 0.92 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full xbox-acrylic border border-emerald-400/60 shadow-[0_0_34px_-4px_rgba(34,197,94,0.65)] flex items-center gap-3"
+          >
+            <div className="w-9 h-9 rounded-full bg-emerald-400 text-black flex items-center justify-center shrink-0">
+              <Trophy className="w-5 h-5" />
+            </div>
+            <div className="pr-2">
+              <div className="font-display font-bold text-sm text-white leading-tight">{xboxToast.title}</div>
+              <div className="text-xs text-slate-300">{xboxToast.subtitle}</div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* Modals */}
+      {/* Xbox Guide Slide-Over Drawer */}
+      <XboxGuideDrawer
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        prefs={prefs}
+        setPrefs={setPrefs}
+        onDirectInstall={triggerDirectInstall}
+        onOpenMirrorModal={() => {
+          setGuideOpen(false);
+          setMirrorModalOpen(true);
+        }}
+        isDesktop={isDesktop}
+        gamerscore={liveAnalysis.powerGamerscore}
+      />
+
+      {/* Store Prices & Direct Install Modals */}
       <StoreModal
         open={storeModal.open}
         onClose={() => setStoreModal((s) => ({ ...s, open: false }))}
         partName={storeModal.partName}
         basePriceUsd={storeModal.priceUsd}
         isLegacyOrXeon={storeModal.isLegacy}
-        currency={currency}
-        lang={lang}
+        currency={prefs.currency}
+        lang={prefs.lang}
       />
 
       <MirrorDownloadModal
         open={mirrorModalOpen}
         onClose={() => setMirrorModalOpen(false)}
-        lang={lang}
+        lang={prefs.lang}
         isDesktop={isDesktop}
+        onTriggerDirectInstall={triggerDirectInstall}
       />
     </div>
   );

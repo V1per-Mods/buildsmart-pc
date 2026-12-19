@@ -1,32 +1,55 @@
 import { CPUS } from '../data/cpus';
 import { GPUS } from '../data/gpus';
 import { CASES, COOLERS, MOTHERBOARDS, PSUS, RAM_KITS, SSDS } from '../data/parts';
-import { Cpu, Gpu, PcBuild } from '../types/hardware';
+import { resolvePartPriceUsd } from '../data/currencies';
+import { Cpu, Gpu, PcBuild, UserPreferences } from '../types/hardware';
 
-// Mirror URLs — updated once published to GitHub Releases
-export const DESKTOP_MIRRORS = {
-  version: '2.6.0',
-  releaseDate: '2026-12-19',
-  fileName: 'BuildSmart-Desktop-2026-Setup.exe',
-  estimatedSizeMb: 84,
-  sha256: '4f9c15619350ae07ec3c02e583396a975a7f1c2c2e9e4e3d8c3f5e6c76df761a',
-  mirror1Url: 'https://github.com/V1per-Mods/buildsmart-pc/releases/latest/download/BuildSmart-Desktop-2026-Setup.exe',
-  mirror2Url: 'https://github.com/V1per-Mods/buildsmart-pc/releases/latest',
+export const DEFAULT_PREFS: UserPreferences = {
+  lang: 'en',
+  currency: 'USD',
+  priceMode: 'street2026',
+  marketAdjustmentPct: 0,
+  taxPct: 0,
+  ocPct: 0,
+  kwhCostUsd: 0.14,
+  dailyHours: 4,
+  xboxTheme: 'xbox-emerald',
+  accentHex: '#22C55E',
+  floatIntensity: 'ultra',
+  tileScale: 1.0,
+  customPricesUsd: {},
 };
 
-export function getCpuById(id: string): Cpu {
-  return CPUS.find((c) => c.id === id) || CPUS[1];
+// Direct 1-Click Installer served straight from Vercel (`public/downloads/BuildSmart-Setup-2026.exe`)!
+export const DESKTOP_MIRRORS = {
+  version: '2.7.0',
+  releaseDate: '2026-12-19',
+  directInstallerName: 'BuildSmart-Setup-2026.exe',
+  directInstallerUrl: './downloads/BuildSmart-Setup-2026.exe',
+  directInstallerSizeKb: 13,
+  offlinePortableName: 'BuildSmart-Desktop-2026-Setup.exe',
+  offlinePortableUrl: 'https://github.com/V1per-Mods/buildsmart-pc/releases/latest',
+  offlinePortableSizeMb: 84,
+};
+
+export function getCpuById(id: string, customCpus: Cpu[] = []): Cpu {
+  return [...customCpus, ...CPUS].find((c) => c.id === id) || CPUS[0];
 }
 
-export function getGpuById(id: string): Gpu {
-  return GPUS.find((g) => g.id === id) || GPUS[0];
+export function getGpuById(id: string, customGpus: Gpu[] = []): Gpu {
+  return [...customGpus, ...GPUS].find((g) => g.id === id) || GPUS[0];
 }
 
-export function autoMatchBuild(cpuId: string, gpuId: string, name = 'BuildSmart Custom 2026'): PcBuild {
-  const cpu = getCpuById(cpuId);
-  const gpu = getGpuById(gpuId);
+export function autoMatchBuild(
+  cpuId: string,
+  gpuId: string,
+  name = 'BuildSmart Apex 2026',
+  customCpus: Cpu[] = [],
+  customGpus: Gpu[] = []
+): PcBuild {
+  const cpu = getCpuById(cpuId, customCpus);
+  const gpu = getGpuById(gpuId, customGpus);
 
-  // 1. Match Motherboard by exact socket + tier alignment
   const compatibleMobos = MOTHERBOARDS.filter((m) => m.socket === cpu.socket);
   const wantTier =
     cpu.tier === 'Flagship' ? ['Flagship', 'High', 'Mid', 'Budget'] :
@@ -43,17 +66,15 @@ export function autoMatchBuild(cpuId: string, gpuId: string, name = 'BuildSmart 
     }
   }
 
-  // 2. Match RAM by exact memory type supported by motherboard/CPU
   const compatibleRam = RAM_KITS.filter((r) => r.memoryType === mobo.memoryType);
   const ram =
-    (cpu.tier === 'Flagship' || gpu.tier === 'Flagship'
+    (cpu.tier === 'Flagship' && gpu.tier === 'Flagship'
       ? compatibleRam.find((r) => r.capacityGb >= 64) || compatibleRam[0]
       : cpu.tier === 'Ultra-Budget'
       ? compatibleRam[compatibleRam.length - 1]
       : compatibleRam.find((r) => r.capacityGb === 32) || compatibleRam[0]) || RAM_KITS[0];
 
-  // 3. Match PSU by total system TDP * 1.48 safety headroom + ATX 3.1 for RTX 50 / high-TDP GPUs
-  const systemTdp = cpu.tdpW + gpu.tdpW + 95; // mobo + ram + fans + ssd
+  const systemTdp = cpu.tdpW + gpu.tdpW + 95;
   const targetWatts = Math.ceil((systemTdp * 1.48) / 50) * 50;
   const needsAtx31 = gpu.series === 'RTX 50 Series' || gpu.tdpW >= 320;
   const sortedPsus = [...PSUS].sort((a, b) => a.wattage - b.wattage);
@@ -62,13 +83,11 @@ export function autoMatchBuild(cpuId: string, gpuId: string, name = 'BuildSmart 
     sortedPsus.find((p) => p.wattage >= targetWatts) ||
     sortedPsus[sortedPsus.length - 1];
 
-  // 4. Match Cooler by CPU TDP
   const sortedCoolers = [...COOLERS].sort((a, b) => a.maxTdpW - b.maxTdpW);
   const cooler =
     sortedCoolers.find((c) => c.maxTdpW >= cpu.tdpW * 1.3) ||
     sortedCoolers[sortedCoolers.length - 1];
 
-  // 5. Match SSD by motherboard M.2 & PCIe gen + build budget tier
   let ssd = SSDS.find((s) => s.id === 'ssd-1tb-p4')!;
   if (mobo.m2Slots === 0) {
     ssd = SSDS.find((s) => s.interfaceType === 'SATA III')!;
@@ -80,7 +99,6 @@ export function autoMatchBuild(cpuId: string, gpuId: string, name = 'BuildSmart 
     ssd = SSDS.find((s) => s.id === 'ssd-512-p3')!;
   }
 
-  // 6. Match Case
   const pcCase =
     gpu.tier === 'Flagship' || mobo.formFactor === 'E-ATX'
       ? CASES[0]
@@ -100,21 +118,36 @@ export function autoMatchBuild(cpuId: string, gpuId: string, name = 'BuildSmart 
     psuId: psu.id,
     coolerId: cooler.id,
     ssdId: ssd.id,
+    ssdCount: 1,
     caseId: pcCase.id,
     createdAt: new Date().toISOString(),
   };
 }
 
 export interface BuildAnalysis {
+  subtotalPriceUsd: number;
+  taxAmountUsd: number;
   totalPriceUsd: number;
+  msrpTotalUsd: number;
   estimatedWatts: number;
   recommendedPsuW: number;
   psuHeadroomPct: number;
   yearlyElectricityUsd: number;
   bottleneckPct: number;
   bottleneckTarget: 'Balanced' | 'CPU' | 'GPU';
-  balanceScore: number; // 0-100
+  balanceScore: number;
+  powerGamerscore: number; // Xbox Gamerscore-style Rig Power Rating!
   compatibilityIssues: { ru: string; en: string }[];
+  partPrices: {
+    cpu: number;
+    gpu: number;
+    motherboard: number;
+    ram: number;
+    psu: number;
+    cooler: number;
+    ssd: number;
+    pcCase: number;
+  };
   parts: {
     cpu: Cpu;
     gpu: Gpu;
@@ -127,35 +160,65 @@ export interface BuildAnalysis {
   };
 }
 
-export function analyzeBuild(build: PcBuild): BuildAnalysis {
-  const cpu = getCpuById(build.cpuId);
-  const gpu = getGpuById(build.gpuId);
+export function analyzeBuild(
+  build: PcBuild,
+  prefs: UserPreferences = DEFAULT_PREFS,
+  customCpus: Cpu[] = [],
+  customGpus: Gpu[] = []
+): BuildAnalysis {
+  const cpu = getCpuById(build.cpuId, customCpus);
+  const gpu = getGpuById(build.gpuId, customGpus);
   const motherboard = MOTHERBOARDS.find((m) => m.id === build.motherboardId) || MOTHERBOARDS[0];
   const ram = RAM_KITS.find((r) => r.id === build.ramId) || RAM_KITS[0];
   const psu = PSUS.find((p) => p.id === build.psuId) || PSUS[2];
   const cooler = COOLERS.find((c) => c.id === build.coolerId) || COOLERS[2];
   const ssd = SSDS.find((s) => s.id === build.ssdId) || SSDS[2];
   const pcCase = CASES.find((c) => c.id === build.caseId) || CASES[1];
+  const ssdCount = Math.max(1, build.ssdCount || 1);
 
-  const totalPriceUsd =
-    cpu.priceUsd +
-    gpu.priceUsd +
-    motherboard.priceUsd +
-    ram.priceUsd +
-    psu.priceUsd +
-    cooler.priceUsd +
-    ssd.priceUsd +
-    pcCase.priceUsd;
+  const partPrices = {
+    cpu: resolvePartPriceUsd(cpu, prefs),
+    gpu: resolvePartPriceUsd(gpu, prefs),
+    motherboard: resolvePartPriceUsd(motherboard, prefs),
+    ram: resolvePartPriceUsd(ram, prefs),
+    psu: resolvePartPriceUsd(psu, prefs),
+    cooler: resolvePartPriceUsd(cooler, prefs),
+    ssd: resolvePartPriceUsd(ssd, prefs) * ssdCount,
+    pcCase: resolvePartPriceUsd(pcCase, prefs),
+  };
 
-  const estimatedWatts = cpu.tdpW + gpu.tdpW + 90;
+  const subtotalPriceUsd =
+    partPrices.cpu +
+    partPrices.gpu +
+    partPrices.motherboard +
+    partPrices.ram +
+    partPrices.psu +
+    partPrices.cooler +
+    partPrices.ssd +
+    partPrices.pcCase;
+
+  const taxAmountUsd = Math.round(subtotalPriceUsd * (prefs.taxPct / 100));
+  const totalPriceUsd = subtotalPriceUsd + taxAmountUsd;
+
+  const msrpTotalUsd =
+    (cpu.msrpUsd ?? cpu.priceUsd) +
+    (gpu.msrpUsd ?? gpu.priceUsd) +
+    (motherboard.msrpUsd ?? motherboard.priceUsd) +
+    (ram.msrpUsd ?? ram.priceUsd) +
+    (psu.msrpUsd ?? psu.priceUsd) +
+    (cooler.msrpUsd ?? cooler.priceUsd) +
+    (ssd.msrpUsd ?? ssd.priceUsd) * ssdCount +
+    (pcCase.msrpUsd ?? pcCase.priceUsd);
+
+  // Overclock increases power draw non-linearly
+  const ocWattMult = 1 + (prefs.ocPct > 0 ? prefs.ocPct * 0.016 : prefs.ocPct * 0.012);
+  const estimatedWatts = Math.round((cpu.tdpW + gpu.tdpW) * ocWattMult + 90 + (ssdCount - 1) * 7);
   const recommendedPsuW = Math.ceil((estimatedWatts * 1.45) / 50) * 50;
   const psuHeadroomPct = Math.round(((psu.wattage - estimatedWatts) / psu.wattage) * 100);
 
-  // Avg load 65% of peak for 4 hours/day * 365 days * $0.11/kWh
-  const kwhPerYear = ((estimatedWatts * 0.65) / 1000) * 4 * 365;
-  const yearlyElectricityUsd = Math.round(kwhPerYear * 0.11);
+  const kwhPerYear = ((estimatedWatts * 0.65) / 1000) * prefs.dailyHours * 365;
+  const yearlyElectricityUsd = Math.round(kwhPerYear * prefs.kwhCostUsd);
 
-  // Bottleneck score comparing normalized gaming scores
   const cpuNorm = cpu.gamingScore / 1000;
   const gpuNorm = gpu.rasterScore / 1000;
   const diff = gpuNorm - cpuNorm;
@@ -163,6 +226,11 @@ export function analyzeBuild(build: PcBuild): BuildAnalysis {
   const bottleneckTarget: 'Balanced' | 'CPU' | 'GPU' =
     bottleneckPct <= 14 ? 'Balanced' : diff > 0 ? 'CPU' : 'GPU';
   const balanceScore = Math.max(25, Math.min(100, Math.round(100 - bottleneckPct * 0.9)));
+
+  const powerGamerscore = Math.round(
+    (gpu.rasterScore * 11 + cpu.gamingScore * 7 + cpu.productivityScore * 4 + gpu.rtScore * 3) *
+      (1 + prefs.ocPct / 100)
+  );
 
   const compatibilityIssues: { ru: string; en: string }[] = [];
   if (motherboard.socket !== cpu.socket) {
@@ -179,19 +247,22 @@ export function analyzeBuild(build: PcBuild): BuildAnalysis {
   }
   if (psu.wattage < estimatedWatts * 1.15) {
     compatibilityIssues.push({
-      ru: `Слабый БП (${psu.wattage}W) для нагрузки ${estimatedWatts}W`,
-      en: `PSU (${psu.wattage}W) is too weak for ${estimatedWatts}W peak load`,
+      ru: `Слабый БП (${psu.wattage}W) для пиковой нагрузки ${estimatedWatts}W`,
+      en: `PSU (${psu.wattage}W) is under-rated for ${estimatedWatts}W peak load`,
     });
   }
-  if (cooler.maxTdpW < cpu.tdpW) {
+  if (cooler.maxTdpW < cpu.tdpW * ocWattMult) {
     compatibilityIssues.push({
-      ru: `Кулер (${cooler.maxTdpW}W) слабее TDP процессора (${cpu.tdpW}W)`,
-      en: `Cooler (${cooler.maxTdpW}W) is under-rated for CPU TDP (${cpu.tdpW}W)`,
+      ru: `Кулер (${cooler.maxTdpW}W) слабее теплопакета CPU`,
+      en: `Cooler (${cooler.maxTdpW}W) is under-rated for CPU thermal load`,
     });
   }
 
   return {
+    subtotalPriceUsd,
+    taxAmountUsd,
     totalPriceUsd,
+    msrpTotalUsd,
     estimatedWatts,
     recommendedPsuW,
     psuHeadroomPct,
@@ -199,30 +270,35 @@ export function analyzeBuild(build: PcBuild): BuildAnalysis {
     bottleneckPct,
     bottleneckTarget,
     balanceScore,
+    powerGamerscore,
     compatibilityIssues,
+    partPrices,
     parts: { cpu, gpu, motherboard, ram, psu, cooler, ssd, pcCase },
   };
 }
 
 export type AdvisorGoal = 'gaming' | 'esports' | 'workstation' | 'budget-xeon';
 
-export function recommendBuildByBudget(budgetUsd: number, goal: AdvisorGoal): PcBuild {
-  const candidates: { build: PcBuild; score: number; price: number }[] = [];
+export function recommendBuildByBudget(
+  budgetUsd: number,
+  goal: AdvisorGoal,
+  prefs: UserPreferences = DEFAULT_PREFS
+): PcBuild {
+  const candidates: { build: PcBuild; score: number }[] = [];
 
   const cpuPool =
     goal === 'budget-xeon'
-      ? CPUS.filter((c) => c.family.includes('Xeon') || c.family.includes('Athlon') || c.priceUsd <= 150)
+      ? CPUS.filter((c) => c.family.includes('Xeon') || c.family.includes('Athlon') || c.priceUsd <= 160)
       : CPUS;
 
-  const gpuPool = GPUS;
-
   for (const cpu of cpuPool) {
-    for (const gpu of gpuPool) {
-      // Quick pre-filter
-      if (cpu.priceUsd + gpu.priceUsd > budgetUsd * 0.92) continue;
+    for (const gpu of GPUS) {
+      const cpuP = resolvePartPriceUsd(cpu, prefs);
+      const gpuP = resolvePartPriceUsd(gpu, prefs);
+      if (cpuP + gpuP > budgetUsd * 0.92) continue;
       const b = autoMatchBuild(cpu.id, gpu.id, `AI Smart ${goal.toUpperCase()} ($${budgetUsd})`);
-      const analysis = analyzeBuild(b);
-      if (analysis.totalPriceUsd > budgetUsd * 1.05) continue;
+      const analysis = analyzeBuild(b, prefs);
+      if (analysis.totalPriceUsd > budgetUsd * 1.06) continue;
 
       let perfScore = 0;
       if (goal === 'gaming') {
@@ -230,17 +306,19 @@ export function recommendBuildByBudget(budgetUsd: number, goal: AdvisorGoal): Pc
       } else if (goal === 'esports') {
         perfScore = cpu.gamingScore * 0.55 + gpu.rasterScore * 0.45 - analysis.bottleneckPct * 2;
       } else if (goal === 'workstation') {
-        perfScore = cpu.productivityScore * 0.52 + gpu.blenderScore / 15.8 * 0.48;
+        perfScore = cpu.productivityScore * 0.52 + (gpu.blenderScore / 15.8) * 0.48;
       } else {
-        perfScore = (gpu.rasterScore * 0.55 + cpu.gamingScore * 0.3 + cpu.productivityScore * 0.15) * (1000 / Math.max(300, analysis.totalPriceUsd));
+        perfScore =
+          (gpu.rasterScore * 0.55 + cpu.gamingScore * 0.3 + cpu.productivityScore * 0.15) *
+          (1000 / Math.max(300, analysis.totalPriceUsd));
       }
 
-      candidates.push({ build: b, score: perfScore, price: analysis.totalPriceUsd });
+      candidates.push({ build: b, score: perfScore });
     }
   }
 
   if (candidates.length === 0) {
-    return autoMatchBuild('athlon-3000g', 'rx-570-4', 'Ultra-Budget Fallback');
+    return autoMatchBuild('athlon-3000g', 'rx-570-4', 'Ultra-Budget Starter');
   }
 
   candidates.sort((a, b) => b.score - a.score);
@@ -249,7 +327,7 @@ export function recommendBuildByBudget(budgetUsd: number, goal: AdvisorGoal): Pc
 
 export function encodeBuildToHash(build: PcBuild): string {
   try {
-    const payload = `${build.cpuId}|${build.gpuId}|${build.motherboardId}|${build.ramId}|${build.psuId}|${build.coolerId}|${build.ssdId}|${build.caseId}|${encodeURIComponent(build.name)}`;
+    const payload = `${build.cpuId}|${build.gpuId}|${build.motherboardId}|${build.ramId}|${build.psuId}|${build.coolerId}|${build.ssdId}|${build.caseId}|${build.ssdCount || 1}|${encodeURIComponent(build.name)}`;
     return `#bs=${btoa(unescape(encodeURIComponent(payload)))}`;
   } catch {
     return '';
@@ -260,7 +338,7 @@ export function decodeBuildFromHash(hash: string): PcBuild | null {
   try {
     if (!hash.startsWith('#bs=')) return null;
     const raw = decodeURIComponent(escape(atob(hash.slice(4))));
-    const [cpuId, gpuId, motherboardId, ramId, psuId, coolerId, ssdId, caseId, nameEnc] = raw.split('|');
+    const [cpuId, gpuId, motherboardId, ramId, psuId, coolerId, ssdId, caseId, ssdCountRaw, nameEnc] = raw.split('|');
     if (!cpuId || !gpuId) return null;
     return {
       id: `shared-${Date.now()}`,
@@ -272,9 +350,46 @@ export function decodeBuildFromHash(hash: string): PcBuild | null {
       psuId,
       coolerId,
       ssdId,
+      ssdCount: Number(ssdCountRaw) || 1,
       caseId,
     };
   } catch {
     return null;
   }
+}
+
+// Detect Desktop mode from either Electron preload OR native Windows Direct Installer launch token
+export function detectDesktopMode(): {
+  isDesktop: boolean;
+  hostSpecs?: {
+    hostname: string;
+    platform: string;
+    cpuModel: string;
+    cpuCores: number;
+    totalRamGb: number;
+    freeRamGb: number;
+    uptimeHours: number;
+    appVersion: string;
+  };
+} {
+  if (window.buildSmartDesktop?.isDesktop) {
+    return { isDesktop: true };
+  }
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('bs_desktop') === 'pro') {
+    return {
+      isDesktop: true,
+      hostSpecs: {
+        hostname: params.get('host') || 'WINDOWS-PC',
+        platform: params.get('os') || 'Windows 11 x64',
+        cpuModel: params.get('cpu') || 'Windows Desktop CPU',
+        cpuCores: Number(params.get('cores')) || navigator.hardwareConcurrency || 8,
+        totalRamGb: Number(params.get('ram')) || 16,
+        freeRamGb: Number(params.get('free')) || 8,
+        uptimeHours: 1.0,
+        appVersion: '2.7.0',
+      },
+    };
+  }
+  return { isDesktop: false };
 }
