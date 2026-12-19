@@ -93,6 +93,8 @@ export const MirrorDownloadModal: React.FC<Props> = ({ open, onClose, lang, isDe
             exit={{ opacity: 0, scale: 0.95, y: 16 }}
             transition={{ type: 'spring', stiffness: 310, damping: 27 }}
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
             className="glass-panel-glow w-full max-w-3xl rounded-2xl overflow-hidden"
           >
             {/* Header */}

@@ -10,8 +10,8 @@ export const DESKTOP_MIRRORS = {
   fileName: 'BuildSmart-Desktop-2026-Setup.exe',
   estimatedSizeMb: 84,
   sha256: '4f9c15619350ae07ec3c02e583396a975a7f1c2c2e9e4e3d8c3f5e6c76df761a',
-  mirror1Url: 'https://github.com/buildsmart-pc/buildsmart/releases/latest/download/BuildSmart-Desktop-2026-Setup.exe',
-  mirror2Url: 'https://github.com/buildsmart-pc/buildsmart/releases/latest',
+  mirror1Url: 'https://github.com/V1per-Mods/buildsmart-pc/releases/latest/download/BuildSmart-Desktop-2026-Setup.exe',
+  mirror2Url: 'https://github.com/V1per-Mods/buildsmart-pc/releases/latest',
 };
 
 export function getCpuById(id: string): Cpu {

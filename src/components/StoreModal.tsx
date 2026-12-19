@@ -51,6 +51,8 @@ export const StoreModal: React.FC<Props> = ({
             exit={{ opacity: 0, scale: 0.94, y: 16 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
             className="glass-panel-glow w-full max-w-2xl rounded-2xl overflow-hidden"
           >
             <div className="flex items-start justify-between p-5 border-b border-slate-800/80 bg-slate-900/50">
