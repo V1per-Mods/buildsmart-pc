@@ -271,7 +271,7 @@ export function App() {
           </motion.button>
 
           {/* CENTER: Iconic Xbox Floating Circular Quick-Icon Navigation Strip */}
-          <nav className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full xbox-acrylic">
+          <nav className="hidden lg:flex items-center gap-1 px-2 py-1.5 rounded-full xbox-acrylic min-w-0">
             {xboxQuickIcons.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -279,7 +279,8 @@ export function App() {
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  title={item.label}
+                  className={`relative px-2.5 2xl:px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                     active ? 'text-black' : 'text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
@@ -294,8 +295,8 @@ export function App() {
                       }}
                     />
                   )}
-                  <Icon className={`w-4 h-4 relative z-10 ${active ? 'text-black' : 'text-slate-200'}`} />
-                  <span className="relative z-10">{item.label}</span>
+                  <Icon className={`w-4 h-4 relative z-10 shrink-0 ${active ? 'text-black' : 'text-slate-200'}`} />
+                  <span className="relative z-10 hidden xl:inline">{item.label}</span>
                   {item.badge && (
                     <span
                       className={`relative z-10 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold ${
@@ -316,7 +317,7 @@ export function App() {
             <button
               onClick={() => setGuideOpen(true)}
               title="Customize Xbox OS & Freedom Settings (G)"
-              className="p-2 rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
+              className="p-2 rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
             >
               <Sliders className="w-4 h-4" />
             </button>
@@ -324,7 +325,7 @@ export function App() {
 
           {/* RIGHT: Live Xbox System Clock + Currency + Lang + Direct Install .EXE */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-full xbox-acrylic text-xs font-mono">
+            <div className="hidden md:flex items-center gap-1.5 px-2.5 py-2 rounded-full xbox-acrylic text-xs font-mono whitespace-nowrap">
               <select
                 value={prefs.currency}
                 onChange={(e) => setPrefs((p) => ({ ...p, currency: e.target.value as CurrencyCode }))}
@@ -345,12 +346,12 @@ export function App() {
                 <Globe className="w-3.5 h-3.5 text-emerald-400" />
                 {prefs.lang.toUpperCase()}
               </button>
-              <span className="text-white/20">|</span>
-              <span className="text-white font-semibold">{clockText}</span>
+              <span className="text-white/20 hidden 2xl:inline">|</span>
+              <span className="text-white font-semibold hidden 2xl:inline">{clockText}</span>
             </div>
 
             {isDesktop ? (
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-semibold whitespace-nowrap">
                 <MonitorCheck className="w-4 h-4" />
                 <span className="hidden sm:inline">{t(prefs.lang, 'desktopActive')}</span>
               </span>
@@ -359,14 +360,15 @@ export function App() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.96 }}
                 onClick={triggerDirectInstall}
-                className="px-4 py-2 rounded-full font-display font-bold text-xs text-black flex items-center gap-1.5 shadow-lg transition cursor-pointer"
+                className="px-3.5 py-2 rounded-full font-display font-bold text-xs text-black flex items-center gap-1.5 whitespace-nowrap shadow-lg transition cursor-pointer"
                 style={{
                   backgroundColor: prefs.accentHex,
                   boxShadow: `0 0 24px -4px ${prefs.accentHex}`,
                 }}
               >
-                <Download className="w-4 h-4" />
-                <span>{t(prefs.lang, 'downloadExe')}</span>
+                <Download className="w-4 h-4 shrink-0" />
+                <span className="hidden 2xl:inline">{t(prefs.lang, 'downloadExe')}</span>
+                <span className="2xl:hidden">.EXE</span>
               </motion.button>
             )}
           </div>

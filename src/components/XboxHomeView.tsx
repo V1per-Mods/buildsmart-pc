@@ -120,7 +120,7 @@ export const XboxHomeView: React.FC<Props> = ({
         subtitle: isRu ? '1 клик • Windows 10/11 x64' : '1-Click • Windows 10/11 x64',
         tag: isRu ? 'МГНОВЕННАЯ ЗАГРУЗКА' : 'INSTANT SETUP',
         accent: '#10B981',
-        badge: '48 KB',
+        badge: '13 KB',
         icon: Download,
         onActivate: onDirectInstall,
       },
