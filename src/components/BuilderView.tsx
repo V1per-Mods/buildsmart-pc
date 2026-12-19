@@ -31,6 +31,7 @@ import { formatPrice, resolvePartPriceUsd } from '../data/currencies';
 import { analyzeBuild, autoMatchBuild } from '../utils/autoMatch';
 import { t } from '../data/i18n';
 import { AnimatedNumber } from './AnimatedNumber';
+import { HardwareThumb } from './HardwareThumb';
 
 interface Props {
   build: PcBuild;
@@ -446,75 +447,69 @@ export const BuilderView: React.FC<Props> = ({
                 />
               </div>
 
-              <div className="space-y-1.5 max-h-[370px] overflow-y-auto pr-1">
+              <div className="space-y-1.5 max-h-[390px] overflow-y-auto pr-1">
                 {filteredGpus.map((item) => {
                   const active = item.id === gpu.id;
                   const price = resolvePartPriceUsd(item, prefs);
-                  const brandColor = item.brand === 'NVIDIA' ? '#76B900' : '#ED1C24';
                   const hasOverride = prefs.customPricesUsd[item.id] !== undefined;
                   return (
                     <div
                       key={item.id}
                       onClick={() => handleSelectGpu(item.id)}
-                      className={`w-full text-left p-2.5 rounded-xl border transition cursor-pointer ${
+                      className={`w-full text-left p-2 rounded-2xl border transition cursor-pointer flex items-center gap-2.5 ${
                         active
                           ? 'bg-emerald-500/15 border-emerald-400/70'
                           : 'bg-black/30 border-white/10 hover:border-white/25 hover:bg-white/[0.04]'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: brandColor }} />
+                      <HardwareThumb gpu={item} size="sm" showTag={false} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-xs text-white truncate">{item.name}</span>
+                          <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            {editingPriceId === item.id ? (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  value={priceDraft}
+                                  onChange={(e) => setPriceDraft(e.target.value)}
+                                  onKeyDown={(e) => e.key === 'Enter' && savePriceOverride(item.id)}
+                                  className="w-16 px-1.5 py-0.5 rounded bg-black border border-emerald-400 text-xs font-mono text-white"
+                                  autoFocus
+                                />
+                                <button
+                                  onClick={() => savePriceOverride(item.id)}
+                                  className="p-0.5 rounded bg-emerald-500 text-black cursor-pointer"
+                                >
+                                  <Check className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <span
+                                  className={`font-mono text-xs font-bold ${
+                                    hasOverride ? 'text-amber-300' : 'text-emerald-300'
+                                  }`}
+                                >
+                                  {formatPrice(price, currency)}
+                                </span>
+                                <button
+                                  title={isRu ? 'Своя цена ($)' : 'Set Custom Price ($)'}
+                                  onClick={() => startPriceEdit(item.id, price)}
+                                  className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          {editingPriceId === item.id ? (
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="number"
-                                value={priceDraft}
-                                onChange={(e) => setPriceDraft(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && savePriceOverride(item.id)}
-                                className="w-16 px-1.5 py-0.5 rounded bg-black border border-emerald-400 text-xs font-mono text-white"
-                                autoFocus
-                              />
-                              <button
-                                onClick={() => savePriceOverride(item.id)}
-                                className="p-0.5 rounded bg-emerald-500 text-black cursor-pointer"
-                              >
-                                <Check className="w-3 h-3" />
-                              </button>
-                            </div>
-                          ) : (
-                            <>
-                              <span
-                                className={`font-mono text-xs font-bold ${
-                                  hasOverride ? 'text-amber-300' : 'text-emerald-300'
-                                }`}
-                              >
-                                {formatPrice(price, currency)}
-                              </span>
-                              <button
-                                title={isRu ? 'Своя цена ($)' : 'Set Custom Price ($)'}
-                                onClick={() => startPriceEdit(item.id, price)}
-                                className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
-                              >
-                                <Pencil className="w-3 h-3" />
-                              </button>
-                            </>
-                          )}
+                        <div className="flex items-center justify-between mt-1 text-[10px] text-slate-400">
+                          <span className="truncate">
+                            {item.vramGb}GB {item.vramType} • {item.tdpW}W
+                          </span>
+                          <span className="font-mono text-cyan-300 shrink-0">{item.rasterScore}/1000</span>
                         </div>
-                      </div>
-                      <div className="flex items-center justify-between mt-1 text-[10px] text-slate-400">
-                        <span>
-                          {item.vramGb}GB {item.vramType} • {item.tdpW}W
-                          {item.msrpUsd && prefs.priceMode === 'street2026' && item.priceUsd > item.msrpUsd * 1.15 && (
-                            <span className="ml-1.5 text-rose-400 font-mono">
-                              (MSRP {formatPrice(item.msrpUsd, currency)})
-                            </span>
-                          )}
-                        </span>
-                        <span className="font-mono text-cyan-300">{item.rasterScore}/1000</span>
                       </div>
                     </div>
                   );
@@ -585,73 +580,69 @@ export const BuilderView: React.FC<Props> = ({
                 />
               </div>
 
-              <div className="space-y-1.5 max-h-[370px] overflow-y-auto pr-1">
+              <div className="space-y-1.5 max-h-[390px] overflow-y-auto pr-1">
                 {filteredCpus.map((item) => {
                   const active = item.id === cpu.id;
                   const price = resolvePartPriceUsd(item, prefs);
-                  const brandColor = item.brand === 'Intel' ? '#0071C5' : '#ED1C24';
                   const hasOverride = prefs.customPricesUsd[item.id] !== undefined;
                   return (
                     <div
                       key={item.id}
                       onClick={() => handleSelectCpu(item.id)}
-                      className={`w-full text-left p-2.5 rounded-xl border transition cursor-pointer ${
+                      className={`w-full text-left p-2 rounded-2xl border transition cursor-pointer flex items-center gap-2.5 ${
                         active
                           ? 'bg-emerald-500/15 border-emerald-400/70'
                           : 'bg-black/30 border-white/10 hover:border-white/25 hover:bg-white/[0.04]'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: item.isBudgetLegend ? '#F59E0B' : brandColor }}
-                          />
+                      <HardwareThumb cpu={item} size="sm" showTag={false} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-xs text-white truncate">{item.name}</span>
+                          <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            {editingPriceId === item.id ? (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  value={priceDraft}
+                                  onChange={(e) => setPriceDraft(e.target.value)}
+                                  onKeyDown={(e) => e.key === 'Enter' && savePriceOverride(item.id)}
+                                  className="w-16 px-1.5 py-0.5 rounded bg-black border border-emerald-400 text-xs font-mono text-white"
+                                  autoFocus
+                                />
+                                <button
+                                  onClick={() => savePriceOverride(item.id)}
+                                  className="p-0.5 rounded bg-emerald-500 text-black cursor-pointer"
+                                >
+                                  <Check className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <span
+                                  className={`font-mono text-xs font-bold ${
+                                    hasOverride ? 'text-amber-300' : 'text-emerald-300'
+                                  }`}
+                                >
+                                  {formatPrice(price, currency)}
+                                </span>
+                                <button
+                                  title={isRu ? 'Своя цена ($)' : 'Set Custom Price ($)'}
+                                  onClick={() => startPriceEdit(item.id, price)}
+                                  className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          {editingPriceId === item.id ? (
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="number"
-                                value={priceDraft}
-                                onChange={(e) => setPriceDraft(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && savePriceOverride(item.id)}
-                                className="w-16 px-1.5 py-0.5 rounded bg-black border border-emerald-400 text-xs font-mono text-white"
-                                autoFocus
-                              />
-                              <button
-                                onClick={() => savePriceOverride(item.id)}
-                                className="p-0.5 rounded bg-emerald-500 text-black cursor-pointer"
-                              >
-                                <Check className="w-3 h-3" />
-                              </button>
-                            </div>
-                          ) : (
-                            <>
-                              <span
-                                className={`font-mono text-xs font-bold ${
-                                  hasOverride ? 'text-amber-300' : 'text-emerald-300'
-                                }`}
-                              >
-                                {formatPrice(price, currency)}
-                              </span>
-                              <button
-                                title={isRu ? 'Своя цена ($)' : 'Set Custom Price ($)'}
-                                onClick={() => startPriceEdit(item.id, price)}
-                                className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
-                              >
-                                <Pencil className="w-3 h-3" />
-                              </button>
-                            </>
-                          )}
+                        <div className="flex items-center justify-between mt-1 text-[10px] text-slate-400">
+                          <span className="truncate">
+                            {item.socket} • {item.cores}C/{item.threads}T • {item.boostGhz}GHz
+                          </span>
+                          <span className="font-mono text-cyan-300 shrink-0">{item.gamingScore}/1000</span>
                         </div>
-                      </div>
-                      <div className="flex items-center justify-between mt-1 text-[10px] text-slate-400">
-                        <span>
-                          {item.socket} • {item.cores}C/{item.threads}T • {item.boostGhz}GHz • {item.memoryType}
-                        </span>
-                        <span className="font-mono text-cyan-300">{item.gamingScore}/1000</span>
                       </div>
                     </div>
                   );

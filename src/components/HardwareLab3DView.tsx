@@ -2,10 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   AlertTriangle,
   Box,
-  Cpu,
   Download,
   Eye,
   EyeOff,
@@ -58,12 +58,12 @@ export const HardwareLab3DView: React.FC<Props> = ({
   onOpenMirrorModal,
   onDirectInstall,
 }) => {
+  const isRu = lang === 'ru';
   const [filterCat, setFilterCat] = useState<'ALL' | 'NVIDIA' | 'AMD-GPU' | 'CPU'>('ALL');
   const [selectedId, setSelectedId] = useState<string>(initialProtoId || PROTOTYPES_3D[0].id);
 
-  // 3D interactive states (used in Desktop .exe mode)
-  const [explode, setExplode] = useState(0); // 0 to 100
-  const [fanRpm, setFanRpm] = useState(1850);
+  const [explode, setExplode] = useState(0);
+  const [fanRpm, setFanRpm] = useState(1950);
   const [thermalMode, setThermalMode] = useState(false);
   const [wireframeMode, setWireframeMode] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
@@ -76,14 +76,7 @@ export const HardwareLab3DView: React.FC<Props> = ({
     showIhs: true,
   });
 
-  const [hostSpecs, setHostSpecs] = useState<{
-    hostname: string;
-    platform: string;
-    cpuModel: string;
-    cpuCores: number;
-    totalRamGb: number;
-    freeRamGb: number;
-  } | null>(initialHostSpecs || null);
+  const [hostSpecs, setHostSpecs] = useState(initialHostSpecs || null);
 
   useEffect(() => {
     if (initialProtoId && PROTOTYPES_3D.some((p) => p.id === initialProtoId)) {
@@ -145,129 +138,90 @@ export const HardwareLab3DView: React.FC<Props> = ({
     });
   };
 
-  // ===================== BROWSER MODE: LOCKED GATE =====================
+  // ===================== BROWSER MODE: LOCKED GATE WITH REAL BLENDER RENDERS =====================
   if (!isDesktop) {
     return (
       <div className="space-y-6">
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative glass-panel-glow rounded-3xl overflow-hidden border border-amber-400/35"
+          className="relative glass-panel-glow rounded-3xl overflow-hidden border border-amber-400/35 p-6 sm:p-10"
         >
-          {/* Animated Ambient Holographic Background */}
-          <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/10 via-violet-600/10 to-amber-500/10 pointer-events-none" />
-          <div className="absolute -top-32 right-10 w-80 h-80 rounded-full bg-cyan-400/15 blur-3xl animate-pulse-glow pointer-events-none" />
-          <div className="absolute -bottom-32 left-10 w-80 h-80 rounded-full bg-violet-500/15 blur-3xl animate-pulse-glow pointer-events-none" />
-
-          {/* Blurred Preview Grid behind the Lock Gate */}
-          <div className="p-6 sm:p-10 relative">
-            <div className="max-w-3xl mx-auto text-center space-y-5 py-6">
-              <motion.div
-                animate={{ y: [0, -6, 0] }}
-                transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-                className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-amber-500/25 via-cyan-500/20 to-violet-500/25 border border-amber-400/50 flex items-center justify-center shadow-[0_0_40px_-8px_rgba(245,158,11,0.55)]"
-              >
-                <Lock className="w-9 h-9 text-amber-300" />
-              </motion.div>
-
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-mono font-bold tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" />
-                {t(lang, 'lab3dLockedBadge')}
-              </div>
-
-              <h1 className="font-display font-bold text-2xl sm:text-4xl text-white leading-tight">
-                {t(lang, 'lab3dLockedTitle')}
-              </h1>
-
-              <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl mx-auto">
-                {t(lang, 'lab3dLockedDesc')}
-              </p>
-
-              {/* Feature Pills */}
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                {[
-                  lang === 'ru' ? '5 прототипов NVIDIA (RTX 5090 / 5080 / 5070 Ti...)' : '5 NVIDIA Prototypes (RTX 5090 / 5080...)',
-                  lang === 'ru' ? '5 прототипов AMD (RX 9070 XT / RX 9060 XT...)' : '5 AMD Prototypes (RX 9070 XT / RX 7900 XTX...)',
-                  lang === 'ru' ? '6 процессоров (Ryzen 9950X3D, Core Ultra, Xeon, Athlon)' : '6 CPUs (Ryzen 9950X3D, Core Ultra, Xeon, Athlon)',
-                  lang === 'ru' ? 'Снятие кулеров, пломб, скальпирование и видеочип' : 'Removable Fans, Warranty Seals, Delid & Die',
-                ].map((chip) => (
-                  <span
-                    key={chip}
-                    className="px-3 py-1 rounded-full text-xs bg-slate-900/85 border border-slate-700/80 text-cyan-200"
-                  >
-                    {chip}
-                  </span>
-                ))}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
-                <motion.button
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={onDirectInstall}
-                  className="px-6 py-3.5 rounded-full font-display font-bold text-sm text-black bg-emerald-400 hover:bg-emerald-300 transition shadow-[0_0_32px_-6px_rgba(34,197,94,0.75)] flex items-center gap-2 cursor-pointer"
-                >
-                  <Download className="w-5 h-5" />
-                  {t(lang, 'downloadViaMirror')}
-                </motion.button>
-                <button
-                  onClick={onOpenMirrorModal}
-                  className="px-5 py-3.5 rounded-full font-display font-semibold text-xs text-white bg-white/10 hover:bg-white/20 border border-white/20 transition cursor-pointer"
-                >
-                  {t(lang, 'downloadMirror2')}
-                </button>
-              </div>
+          <div className="max-w-3xl mx-auto text-center space-y-5 py-4">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center">
+              <Lock className="w-8 h-8 text-amber-300" />
             </div>
 
-            {/* Locked Preview Catalog of all 16 Models */}
-            <div className="mt-8 pt-6 border-t border-slate-800/80">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-display font-bold text-sm uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                  <Box className="w-4 h-4 text-cyan-400" />
-                  {lang === 'ru'
-                    ? 'Что откроется в ПК-версии BuildSmart (.exe) — 16 интерактивных 3D-прототипов'
-                    : 'Unlocked Inside BuildSmart Desktop (.exe) — 16 Interactive 3D Prototypes'}
-                </h2>
-                <span className="text-xs font-mono text-amber-300">LOCKED IN WEB</span>
-              </div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-mono font-bold">
+              <Sparkles className="w-3.5 h-3.5" />
+              {t(lang, 'lab3dLockedBadge')} • BLENDER 5.3 PBR MODELS
+            </div>
 
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {PROTOTYPES_3D.map((proto) => (
-                  <button
-                    key={proto.id}
-                    onClick={onOpenMirrorModal}
-                    className="group relative text-left p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-amber-400/50 transition overflow-hidden cursor-pointer"
-                  >
-                    <div
-                      className="absolute inset-0 opacity-0 group-hover:opacity-100 transition pointer-events-none"
-                      style={{
-                        background: `radial-gradient(circle at top right, ${proto.accentColor}22, transparent 70%)`,
-                      }}
+            <h1 className="font-display font-bold text-2xl sm:text-4xl text-white leading-tight">
+              {t(lang, 'lab3dLockedTitle')}
+            </h1>
+
+            <p className="text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto">
+              {t(lang, 'lab3dLockedDesc')}
+            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={onDirectInstall}
+                className="px-6 py-3.5 rounded-full font-display font-bold text-sm text-black bg-emerald-400 hover:bg-emerald-300 transition shadow-[0_0_28px_-6px_rgba(34,197,94,0.75)] flex items-center gap-2 cursor-pointer"
+              >
+                <Download className="w-5 h-5" />
+                {t(lang, 'downloadViaMirror')}
+              </motion.button>
+              <button
+                onClick={onOpenMirrorModal}
+                className="px-5 py-3.5 rounded-full font-display font-semibold text-xs text-white bg-white/10 hover:bg-white/20 border border-white/20 transition cursor-pointer"
+              >
+                {t(lang, 'downloadMirror2')}
+              </button>
+            </div>
+          </div>
+
+          {/* Real Blender-Rendered 2D Preview Grid of All ASUS & CPU Models */}
+          <div className="mt-8 pt-6 border-t border-white/10">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-display font-bold text-xs uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                <Box className="w-4 h-4 text-emerald-400" />
+                {isRu
+                  ? 'Реальные 3D-модели из Blender внутри ПК-приложения (.exe)'
+                  : 'Real Textured Blender 3D Models Unlocked Inside Desktop App (.exe)'}
+              </h2>
+              <span className="text-[11px] font-mono text-amber-300">LOCKED IN WEB</span>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {PROTOTYPES_3D.map((proto) => (
+                <button
+                  key={proto.id}
+                  onClick={onOpenMirrorModal}
+                  className="group text-left p-3.5 rounded-2xl xbox-tile overflow-hidden cursor-pointer flex flex-col justify-between"
+                >
+                  <div className="h-28 w-full rounded-xl bg-black/45 border border-white/10 mb-3 flex items-center justify-center relative overflow-hidden">
+                    <img
+                      src={proto.renderUrl}
+                      alt={proto.name}
+                      className="w-[88%] h-[88%] object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.85)] group-hover:scale-105 transition duration-300"
                     />
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span
-                        className="text-[10px] font-mono font-bold px-2 py-0.5 rounded"
-                        style={{
-                          backgroundColor: `${proto.accentColor}20`,
-                          color: proto.accentColor,
-                        }}
-                      >
-                        {proto.kind === 'gpu' ? `${proto.brand} GPU` : `${proto.brand} CPU`}
-                      </span>
-                      <Lock className="w-3.5 h-3.5 text-amber-400/80" />
+                    <span className="absolute top-2 right-2 p-1 rounded-full bg-black/75 border border-amber-400/40 text-amber-300">
+                      <Lock className="w-3 h-3" />
+                    </span>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-mono font-bold" style={{ color: proto.accentColor }}>
+                      {proto.asusEdition || `${proto.brand} CPU`}
                     </div>
-                    <div className="font-semibold text-xs text-white truncate">{proto.name}</div>
-                    <div className="text-[11px] text-slate-400 mt-1 truncate">
-                      {proto.dieName} • {proto.vramOrCache}
-                    </div>
-                    <div className="mt-2.5 text-[10px] font-mono text-amber-300/90 flex items-center gap-1">
-                      <Download className="w-3 h-3" />
-                      {lang === 'ru' ? 'Скачайте .exe для 3D-разборки' : 'Download .exe to disassemble'}
-                    </div>
-                  </button>
-                ))}
-              </div>
+                    <div className="font-semibold text-xs text-white truncate mt-0.5">{proto.name}</div>
+                    <div className="text-[10px] text-slate-400 mt-0.5 truncate">{proto.dieName} • {proto.vramOrCache}</div>
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
         </motion.div>
@@ -275,63 +229,61 @@ export const HardwareLab3DView: React.FC<Props> = ({
     );
   }
 
-  // ===================== DESKTOP .EXE MODE: FULL 3D DISASSEMBLY LAB =====================
+  // ===================== DESKTOP .EXE MODE: REAL BLENDER GLB 3D DISASSEMBLY LAB =====================
   return (
     <div className="space-y-5">
-      {/* Desktop Pro Live Host Telemetry Bar */}
-      <div className="glass-panel-glow rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-panel-glow rounded-3xl p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+          <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
             <Wrench className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-display font-bold text-xl text-white">{t(lang, 'lab3dTitle')}</h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
-                DESKTOP PRO UNLOCKED
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                BLENDER GLB • DESKTOP PRO
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              {lang === 'ru'
-                ? 'Вращайте 360° мышкой, приближайте колёсиком, снимайте кулеры, срывайте пломбы и изучайте кристаллы!'
-                : 'Drag to orbit 360°, scroll to zoom, remove coolers, break warranty seals & inspect silicon dies!'}
+              {isRu
+                ? 'Реальные текстурированные 3D-модели из Blender: ROG Astral (4 кулера!), ROG Strix, TUF Gaming, ASUS PRIME и CPU!'
+                : 'Real textured Blender GLB models: ROG Astral (Quad-Fan!), ROG Strix, TUF Gaming, ASUS PRIME & CPUs!'}
             </p>
           </div>
         </div>
 
         {hostSpecs && (
-          <div className="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs">
-            <Monitor className="w-4 h-4 text-cyan-400 shrink-0" />
+          <div className="flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-black/50 border border-white/10 text-xs">
+            <Monitor className="w-4 h-4 text-emerald-400 shrink-0" />
             <div>
-              <div className="text-[10px] font-mono text-cyan-300">
-                HOST PC: {hostSpecs.hostname} • {hostSpecs.totalRamGb} GB RAM ({hostSpecs.freeRamGb} GB Free)
+              <div className="text-[10px] font-mono text-emerald-300">
+                {hostSpecs.hostname} • {hostSpecs.totalRamGb} GB RAM ({hostSpecs.freeRamGb} GB Free)
               </div>
-              <div className="text-[11px] text-slate-300 truncate max-w-[280px]">{hostSpecs.cpuModel}</div>
+              <div className="text-[11px] text-slate-300 truncate max-w-[260px]">{hostSpecs.cpuModel}</div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Main 12-Col 3D Studio Layout */}
       <div className="grid lg:grid-cols-12 gap-5 items-start">
-        {/* Left 3 Cols: 16 Prototypes Catalog */}
-        <div className="lg:col-span-3 glass-panel rounded-2xl p-3.5 space-y-3">
+        {/* Left 3 Cols: Blender Model Selector with 2D Thumbnails */}
+        <div className="lg:col-span-3 glass-panel rounded-3xl p-3.5 space-y-3">
           <div className="grid grid-cols-2 gap-1">
             {(
               [
-                { id: 'ALL', label: lang === 'ru' ? 'Все (16)' : 'All (16)' },
-                { id: 'NVIDIA', label: 'NVIDIA (5)' },
-                { id: 'AMD-GPU', label: 'AMD GPU (5)' },
-                { id: 'CPU', label: 'CPU (6)' },
+                { id: 'ALL', label: `All (${PROTOTYPES_3D.length})` },
+                { id: 'NVIDIA', label: 'ASUS NVIDIA' },
+                { id: 'AMD-GPU', label: 'ASUS PRIME' },
+                { id: 'CPU', label: 'CPUs (5)' },
               ] as const
             ).map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setFilterCat(cat.id)}
-                className={`py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                className={`py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
                   filterCat === cat.id
-                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
-                    : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+                    ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'
+                    : 'bg-black/35 text-slate-400 border border-white/10 hover:text-white'
                 }`}
               >
                 {cat.label}
@@ -339,53 +291,51 @@ export const HardwareLab3DView: React.FC<Props> = ({
             ))}
           </div>
 
-          <div className="space-y-1.5 max-h-[560px] overflow-y-auto pr-1">
+          <div className="space-y-1.5 max-h-[580px] overflow-y-auto pr-1">
             {filteredProtos.map((proto) => {
               const active = proto.id === activeProto.id;
               return (
                 <button
                   key={proto.id}
                   onClick={() => handleSelectProto(proto.id)}
-                  className={`w-full text-left p-2.5 rounded-xl border transition cursor-pointer ${
+                  className={`w-full text-left p-2 rounded-2xl border transition cursor-pointer flex items-center gap-2.5 ${
                     active
-                      ? 'bg-cyan-500/15 border-cyan-400/60'
-                      : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
+                      ? 'bg-emerald-500/15 border-emerald-400/70'
+                      : 'bg-black/30 border-white/10 hover:border-white/25'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span
-                      className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded"
-                      style={{ backgroundColor: `${proto.accentColor}22`, color: proto.accentColor }}
-                    >
-                      {proto.kind.toUpperCase()} • {proto.brand}
-                    </span>
-                    <span className="text-[10px] font-mono text-slate-400">{proto.year}</span>
+                  <div className="w-14 h-10 rounded-lg bg-black/60 border border-white/10 flex items-center justify-center shrink-0">
+                    <img src={proto.renderUrl} alt={proto.name} className="w-[92%] h-[92%] object-contain" />
                   </div>
-                  <div className="font-semibold text-xs text-white mt-1 leading-snug">{proto.name}</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5 truncate">{proto.dieName}</div>
+                  <div className="min-w-0">
+                    <div className="text-[9px] font-mono font-bold" style={{ color: proto.accentColor }}>
+                      {proto.asusEdition || `${proto.brand} CPU`}
+                    </div>
+                    <div className="font-semibold text-xs text-white truncate">{proto.name}</div>
+                    <div className="text-[10px] text-slate-400 truncate">{proto.dieName}</div>
+                  </div>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Center 6 Cols: Interactive WebGL2 Three.js 3D Viewport */}
+        {/* Center 6 Cols: Real Blender GLB WebGL2 Viewport */}
         <div className="lg:col-span-6 space-y-4">
-          <div className="glass-panel-glow rounded-2xl overflow-hidden relative">
-            {/* Top HUD Overlay */}
+          <div className="glass-panel-glow rounded-3xl overflow-hidden relative">
             <div className="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-              <div className="px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-slate-700/80 pointer-events-auto">
+              <div className="px-3.5 py-2 rounded-2xl bg-black/75 backdrop-blur-md border border-white/15 pointer-events-auto">
                 <div className="font-display font-bold text-sm text-white">{activeProto.name}</div>
-                <div className="text-[10px] font-mono text-cyan-300">
+                <div className="text-[10px] font-mono text-emerald-300">
                   {activeProto.dieName} • {activeProto.processNode} • {activeProto.dieSizeMm2} mm² • {activeProto.transistorsB}B Tr.
                 </div>
               </div>
 
               <div
-                className={`px-3 py-1.5 rounded-xl backdrop-blur-md border text-xs font-mono font-bold flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-full backdrop-blur-md border text-xs font-mono font-bold flex items-center gap-1.5 ${
                   layers.sealIntact
-                    ? 'bg-emerald-950/80 border-emerald-400/50 text-emerald-300'
-                    : 'bg-rose-950/85 border-rose-500/60 text-rose-300'
+                    ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-300'
+                    : 'bg-rose-950/90 border-rose-500/60 text-rose-300'
                 }`}
               >
                 {layers.sealIntact ? (
@@ -402,8 +352,7 @@ export const HardwareLab3DView: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* Real Three.js 3D Canvas */}
-            <HardwareCanvas3D
+            <BlenderModelViewport3D
               prototype={activeProto}
               explode={explode / 100}
               fanRpm={fanRpm}
@@ -413,15 +362,14 @@ export const HardwareLab3DView: React.FC<Props> = ({
               layers={layers}
             />
 
-            {/* Bottom Quick Toolbar */}
-            <div className="p-3 bg-slate-950/90 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="p-3 bg-black/75 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={() => setAutoRotate((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 border transition cursor-pointer ${
                     autoRotate
-                      ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
-                      : 'bg-slate-900 border-slate-800 text-slate-400'
+                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                      : 'bg-white/5 border-white/10 text-slate-400'
                   }`}
                 >
                   <RotateCw className="w-3.5 h-3.5" />
@@ -429,10 +377,10 @@ export const HardwareLab3DView: React.FC<Props> = ({
                 </button>
                 <button
                   onClick={() => setThermalMode((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 border transition cursor-pointer ${
                     thermalMode
                       ? 'bg-orange-500/25 border-orange-400 text-orange-200'
-                      : 'bg-slate-900 border-slate-800 text-slate-400'
+                      : 'bg-white/5 border-white/10 text-slate-400'
                   }`}
                 >
                   <Flame className="w-3.5 h-3.5" />
@@ -440,10 +388,10 @@ export const HardwareLab3DView: React.FC<Props> = ({
                 </button>
                 <button
                   onClick={() => setWireframeMode((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 border transition cursor-pointer ${
                     wireframeMode
                       ? 'bg-violet-500/25 border-violet-400 text-violet-200'
-                      : 'bg-slate-900 border-slate-800 text-slate-400'
+                      : 'bg-white/5 border-white/10 text-slate-400'
                   }`}
                 >
                   <Grid className="w-3.5 h-3.5" />
@@ -454,13 +402,13 @@ export const HardwareLab3DView: React.FC<Props> = ({
               <div className="flex gap-1.5">
                 <button
                   onClick={handleDisassembleAll}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/40 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/40 cursor-pointer"
                 >
                   {t(lang, 'disassembleAll')}
                 </button>
                 <button
                   onClick={handleReassembleAll}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 cursor-pointer"
                 >
                   {t(lang, 'restoreAll')}
                 </button>
@@ -468,19 +416,18 @@ export const HardwareLab3DView: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Engineering Hotspots / Component Notes */}
-          <div className="glass-panel rounded-2xl p-4 space-y-2.5">
-            <div className="text-xs font-mono uppercase tracking-wider text-cyan-400">
-              {lang === 'ru' ? 'Инженерный разбор компонентов' : 'Component Engineering Notes'}
+          <div className="glass-panel rounded-3xl p-4 space-y-2.5">
+            <div className="text-xs font-mono uppercase tracking-wider text-emerald-400">
+              {isRu ? 'Инженерный разбор модели' : 'Hardware Engineering Notes'}
             </div>
             <div className="grid sm:grid-cols-2 gap-2.5">
               {activeProto.hotspots.map((hs) => (
-                <div key={hs.id} className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div key={hs.id} className="p-3 rounded-2xl bg-black/40 border border-white/10">
                   <div className="font-semibold text-xs text-white">
-                    {lang === 'ru' ? hs.titleRu : hs.titleEn}
+                    {isRu ? hs.titleRu : hs.titleEn}
                   </div>
                   <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                    {lang === 'ru' ? hs.descRu : hs.descEn}
+                    {isRu ? hs.descRu : hs.descEn}
                   </p>
                 </div>
               ))}
@@ -488,16 +435,15 @@ export const HardwareLab3DView: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Right 3 Cols: Disassembly & Cooling Controls */}
-        <div className="lg:col-span-3 glass-panel rounded-2xl p-4 space-y-5">
-          {/* Exploded View Slider */}
+        {/* Right 3 Cols: Disassembly Controls */}
+        <div className="lg:col-span-3 glass-panel rounded-3xl p-4 space-y-5">
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-white flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-cyan-400" />
+                <Layers className="w-4 h-4 text-emerald-400" />
                 {t(lang, 'explodedView')}
               </span>
-              <span className="font-mono font-bold text-cyan-300">{explode}%</span>
+              <span className="font-mono font-bold text-emerald-300">{explode}%</span>
             </div>
             <input
               type="range"
@@ -505,19 +451,19 @@ export const HardwareLab3DView: React.FC<Props> = ({
               max={100}
               value={explode}
               onChange={(e) => setExplode(Number(e.target.value))}
-              className="w-full accent-cyan-400 cursor-pointer"
+              className="w-full accent-emerald-400 cursor-pointer"
             />
           </div>
 
-          {/* Fan RPM Slider (GPUs only) */}
           {activeProto.kind === 'gpu' && (
-            <div className="space-y-2 pt-3 border-t border-slate-800">
+            <div className="space-y-2 pt-3 border-t border-white/10">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-white flex items-center gap-1.5">
-                  <Fan className="w-4 h-4 text-emerald-400" />
+                  <Fan className="w-4 h-4 text-cyan-400" />
                   {t(lang, 'fanSpeed')}
+                  {activeProto.hasRearFan && <span className="text-[10px] text-cyan-300">(4×)</span>}
                 </span>
-                <span className="font-mono font-bold text-emerald-300">{fanRpm} RPM</span>
+                <span className="font-mono font-bold text-cyan-300">{fanRpm} RPM</span>
               </div>
               <input
                 type="range"
@@ -526,15 +472,14 @@ export const HardwareLab3DView: React.FC<Props> = ({
                 step={50}
                 value={fanRpm}
                 onChange={(e) => setFanRpm(Number(e.target.value))}
-                className="w-full accent-emerald-400 cursor-pointer"
+                className="w-full accent-cyan-400 cursor-pointer"
               />
             </div>
           )}
 
-          {/* Warranty Seal Button */}
-          <div className="pt-3 border-t border-slate-800 space-y-2">
+          <div className="pt-3 border-t border-white/10 space-y-2">
             <div className="text-[11px] font-mono uppercase text-slate-400">
-              {lang === 'ru' ? 'Заводская пломба' : 'Factory Warranty Seal'}
+              {isRu ? 'Заводская пломба' : 'Factory Warranty Seal'}
             </div>
             <button
               onClick={() => setLayers((l) => ({ ...l, sealIntact: !l.sealIntact }))}
@@ -547,35 +492,34 @@ export const HardwareLab3DView: React.FC<Props> = ({
               <AlertTriangle className="w-4 h-4" />
               {layers.sealIntact
                 ? t(lang, 'peelSeal')
-                : (lang === 'ru' ? 'Вернуть пломбу на место' : 'Restore Warranty Seal')}
+                : (isRu ? 'Вернуть пломбу' : 'Restore Warranty Seal')}
             </button>
           </div>
 
-          {/* Individual Layer Toggles */}
-          <div className="pt-3 border-t border-slate-800 space-y-2">
+          <div className="pt-3 border-t border-white/10 space-y-2">
             <div className="text-[11px] font-mono uppercase text-slate-400">
-              {lang === 'ru' ? 'Снятие деталей вручную' : 'Manual Layer Removal'}
+              {isRu ? 'Снятие деталей' : 'Remove Individual Layers'}
             </div>
 
             {activeProto.kind === 'gpu' ? (
               <div className="space-y-1.5">
                 <LayerToggleBtn
-                  label={lang === 'ru' ? 'Вентиляторы (Кулеры)' : 'Cooling Fans'}
+                  label={activeProto.hasRearFan ? (isRu ? 'Кулеры (3 спереди + 1 сзади)' : 'Quad Cooling Fans (3+1)') : (isRu ? 'Вентиляторы (Кулеры)' : 'Cooling Fans')}
                   visible={layers.showFans}
                   onClick={() => setLayers((l) => ({ ...l, showFans: !l.showFans }))}
                 />
                 <LayerToggleBtn
-                  label={lang === 'ru' ? 'Кожух (Shroud)' : 'Shroud Cover'}
+                  label={isRu ? 'Кожух (Shroud)' : 'ASUS Shroud Shell'}
                   visible={layers.showShroud}
                   onClick={() => setLayers((l) => ({ ...l, showShroud: !l.showShroud }))}
                 />
                 <LayerToggleBtn
-                  label={lang === 'ru' ? 'Радиатор и теплотрубки' : 'Heatsink & Heatpipes'}
+                  label={isRu ? 'Радиатор и медные трубки' : 'Heatsink & Copper Pipes'}
                   visible={layers.showHeatsink}
                   onClick={() => setLayers((l) => ({ ...l, showHeatsink: !l.showHeatsink, sealIntact: false }))}
                 />
                 <LayerToggleBtn
-                  label={lang === 'ru' ? 'Бэкплейт (Backplate)' : 'Metal Backplate'}
+                  label={isRu ? 'Металлический бэкплейт' : 'Metal Backplate'}
                   visible={layers.showBackplate}
                   onClick={() => setLayers((l) => ({ ...l, showBackplate: !l.showBackplate, sealIntact: false }))}
                 />
@@ -583,41 +527,12 @@ export const HardwareLab3DView: React.FC<Props> = ({
             ) : (
               <div className="space-y-1.5">
                 <LayerToggleBtn
-                  label={lang === 'ru' ? 'Крышка IHS (Скальпировать!)' : 'IHS Heatspreader (Delid!)'}
+                  label={isRu ? 'Крышка IHS (Скальпировать!)' : 'Nickel IHS (Delid!)'}
                   visible={layers.showIhs}
                   onClick={() => setLayers((l) => ({ ...l, showIhs: !l.showIhs, sealIntact: false }))}
                 />
-                <div className="p-2.5 rounded-xl bg-slate-900/75 border border-slate-800 text-[11px] text-slate-400">
-                  {activeProto.hasPins
-                    ? (lang === 'ru'
-                        ? 'Совет: переверните Athlon мышкой, чтобы увидеть настоящие 3D золотые PGA-ножки!'
-                        : 'Tip: Rotate the Athlon upside down to inspect real 3D gold PGA pins!')
-                    : (lang === 'ru'
-                        ? 'Совет: снимите крышку IHS и поверните процессор, чтобы рассмотреть кристаллы и LGA-площадки!'
-                        : 'Tip: Delid the IHS and rotate to inspect the silicon dies and gold LGA pads!')}
-                </div>
               </div>
             )}
-          </div>
-
-          {/* Tech Spec Box */}
-          <div className="pt-3 border-t border-slate-800 space-y-1.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-400">{lang === 'ru' ? 'Архитектура' : 'Arch'}</span>
-              <span className="font-mono text-white">{activeProto.architecture}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">{lang === 'ru' ? 'Техпроцесс' : 'Node'}</span>
-              <span className="font-mono text-cyan-300">{activeProto.processNode}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">{lang === 'ru' ? 'Память / Кэш' : 'Mem / Cache'}</span>
-              <span className="font-mono text-emerald-300">{activeProto.vramOrCache}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">TDP</span>
-              <span className="font-mono text-amber-300">{activeProto.tdpW} W</span>
-            </div>
           </div>
         </div>
       </div>
@@ -634,16 +549,39 @@ const LayerToggleBtn: React.FC<{ label: string; visible: boolean; onClick: () =>
     onClick={onClick}
     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border transition cursor-pointer ${
       visible
-        ? 'bg-slate-900/80 border-slate-700 text-slate-200 hover:border-cyan-400/50'
-        : 'bg-cyan-500/15 border-cyan-400/50 text-cyan-200'
+        ? 'bg-black/40 border-white/15 text-slate-200 hover:border-emerald-400/50'
+        : 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
     }`}
   >
     <span>{label}</span>
-    {visible ? <Eye className="w-3.5 h-3.5 text-slate-400" /> : <EyeOff className="w-3.5 h-3.5 text-cyan-300" />}
+    {visible ? <Eye className="w-3.5 h-3.5 text-slate-400" /> : <EyeOff className="w-3.5 h-3.5 text-emerald-300" />}
   </button>
 );
 
-// ===================== REAL THREE.JS PROCEDURAL 3D HARDWARE ENGINE =====================
+// ===================== DYNAMIC CANVAS TEXTURE FOR MODEL NAMEPLATE =====================
+function createDynamicNameplateTexture(title: string, sub: string, accentHex: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#090B10';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(10, 6, 492, 6);
+  ctx.fillRect(10, 116, 492, 6);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 40px "Space Grotesk", "Segoe UI", sans-serif';
+  ctx.fillText(title, 22, 62);
+  ctx.fillStyle = accentHex;
+  ctx.font = 'bold 26px "JetBrains Mono", monospace';
+  ctx.fillText(sub, 22, 100);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;
+  return tex;
+}
+
+// ===================== REAL BLENDER GLB 3D ENGINE =====================
 interface CanvasProps {
   prototype: Prototype3D;
   explode: number;
@@ -654,7 +592,7 @@ interface CanvasProps {
   layers: LayerState;
 }
 
-const HardwareCanvas3D: React.FC<CanvasProps> = ({
+const BlenderModelViewport3D: React.FC<CanvasProps> = ({
   prototype,
   explode,
   fanRpm,
@@ -664,450 +602,139 @@ const HardwareCanvas3D: React.FC<CanvasProps> = ({
   layers,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [loading, setLoading] = useState(true);
   const stateRef = useRef({ explode, fanRpm, thermalMode, wireframeMode, autoRotate, layers });
   stateRef.current = { explode, fanRpm, thermalMode, wireframeMode, autoRotate, layers };
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    setLoading(true);
 
     const width = container.clientWidth || 640;
     const height = 470;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#070B14');
+    scene.background = new THREE.Color('#080A0E');
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(5.4, 3.6, 6.2);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+    camera.position.set(5.4, 3.8, 6.2);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.3;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.minDistance = 2.8;
+    controls.minDistance = 2.4;
     controls.maxDistance = 14;
 
-    // Studio 3-Point Lighting + Brand Rim Light
-    const ambient = new THREE.AmbientLight(0xdbeafe, 0.9);
-    scene.add(ambient);
+    // 3-Point Studio Lighting matching our Blender render setup
+    scene.add(new THREE.AmbientLight(0xe2e8f0, 1.1));
+    const key = new THREE.DirectionalLight(0xffffff, 2.4);
+    key.position.set(6, 9, 7);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x7dd3fc, 1.2);
+    fill.position.set(-7, 4, -5);
+    scene.add(fill);
+    const rim = new THREE.PointLight(new THREE.Color(prototype.accentColor), 3.4, 18);
+    rim.position.set(0, 3.5, 4.2);
+    scene.add(rim);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(6, 10, 7);
-    scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0x38bdf8, 1.1);
-    fillLight.position.set(-7, 4, -5);
-    scene.add(fillLight);
-
-    const brandLight = new THREE.PointLight(new THREE.Color(prototype.accentColor), 3.2, 16);
-    brandLight.position.set(0, 3.2, 3.5);
-    scene.add(brandLight);
-
-    // Subtle workbench grid
-    const grid = new THREE.GridHelper(16, 24, 0x0ea5e9, 0x1e293b);
+    const grid = new THREE.GridHelper(16, 24, 0x22c55e, 0x1e293b);
     grid.position.y = -2.2;
     scene.add(grid);
 
-    const root = new THREE.Group();
-    scene.add(root);
+    // Track Blender GLB named layer objects & base Y positions
+    const layerMap: Record<string, { obj: THREE.Object3D; baseY: number }> = {};
+    const fanRotors: { obj: THREE.Object3D; dir: number; baseY: number; isRear: boolean }[] = [];
+    const standardMats: {
+      mat: THREE.MeshStandardMaterial;
+      baseColor: THREE.Color;
+      baseEmissive: THREE.Color;
+      baseEmissiveIntensity: number;
+      hotColor: THREE.Color;
+    }[] = [];
 
-    // Track named layers & animated parts
-    const fanRotors: { mesh: THREE.Object3D; dir: number }[] = [];
-    const layerGroups: {
-      backplate?: THREE.Group;
-      pcb?: THREE.Group;
-      die?: THREE.Group;
-      heatsink?: THREE.Group;
-      shroud?: THREE.Group;
-      fans?: THREE.Group;
-      seal?: THREE.Group;
-      ihs?: THREE.Group;
-    } = {};
+    let disposed = false;
+    const loader = new GLTFLoader();
+    loader.load(
+      prototype.modelUrl,
+      (gltf) => {
+        if (disposed) return;
+        const model = gltf.scene;
+        scene.add(model);
 
-    const accent = new THREE.Color(prototype.accentColor);
-    const secondary = new THREE.Color(prototype.secondaryColor);
+        // Dynamic nameplate stamping for shared ASUS chassis (e.g., ROG Astral 5080 vs 5090!)
+        const dynPlateTex =
+          prototype.kind === 'gpu'
+            ? createDynamicNameplateTexture(prototype.nameplateTitle, prototype.nameplateSub, prototype.accentColor)
+            : null;
 
-    const materialsToToggle: THREE.MeshStandardMaterial[] = [];
-    const thermalMaterials: { mat: THREE.MeshStandardMaterial; baseColor: THREE.Color; baseEmissive: THREE.Color; hotColor: THREE.Color }[] = [];
-
-    const makeMat = (
-      color: THREE.ColorRepresentation,
-      metalness = 0.6,
-      roughness = 0.35,
-      emissive: THREE.ColorRepresentation = 0x000000,
-      emissiveIntensity = 0,
-      hotHex = 0x1d4ed8
-    ) => {
-      const m = new THREE.MeshStandardMaterial({
-        color,
-        metalness,
-        roughness,
-        emissive,
-        emissiveIntensity,
-      });
-      materialsToToggle.push(m);
-      thermalMaterials.push({
-        mat: m,
-        baseColor: new THREE.Color(color),
-        baseEmissive: new THREE.Color(emissive),
-        hotColor: new THREE.Color(hotHex),
-      });
-      return m;
-    };
-
-    if (prototype.kind === 'gpu') {
-      // ==================== BUILD 3D GPU MODEL ====================
-      const cardLen = prototype.fanCount === 3 ? 5.8 : 4.7;
-      const cardWid = 2.45;
-
-      // 1. PCB LAYER (Center Y = 0)
-      const pcbGroup = new THREE.Group();
-      const pcbMat = makeMat(0x0b1320, 0.25, 0.65, 0x000000, 0, 0x1e3a8a);
-      const pcbMesh = new THREE.Mesh(new THREE.BoxGeometry(cardLen * 0.88, 0.1, cardWid * 0.92), pcbMat);
-      pcbGroup.add(pcbMesh);
-
-      // Gold PCIe x16 edge connector fingers
-      const goldMat = makeMat(0xf59e0b, 0.9, 0.2, 0x000000, 0, 0x0ea5e9);
-      const pcieTab = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.28), pcbMat);
-      pcieTab.position.set(-cardLen * 0.12, 0, cardWid * 0.52);
-      pcbGroup.add(pcieTab);
-      const pcieGold = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.11, 0.16), goldMat);
-      pcieGold.position.set(-cardLen * 0.12, 0, cardWid * 0.58);
-      pcbGroup.add(pcieGold);
-
-      // I/O Bracket on left edge
-      const steelMat = makeMat(0xcbd5e1, 0.85, 0.25, 0x000000, 0, 0x3b82f6);
-      const ioBracket = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, cardWid * 0.98), steelMat);
-      ioBracket.position.set(-cardLen * 0.49, 0.15, 0);
-      pcbGroup.add(ioBracket);
-
-      // 12V-2x6 Power Connector
-      const connMat = makeMat(0x111827, 0.3, 0.7, 0x000000, 0, 0xf97316);
-      const powerConn = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.26, 0.28), connMat);
-      powerConn.position.set(cardLen * 0.25, 0.15, -cardWid * 0.42);
-      pcbGroup.add(powerConn);
-
-      // VRAM Modules surrounding core
-      const vramMat = makeMat(0x1e293b, 0.4, 0.4, 0x000000, 0, 0xf97316);
-      const vramOffsets = [
-        [-0.9, -0.55], [-0.9, 0], [-0.9, 0.55],
-        [0.9, -0.55], [0.9, 0], [0.9, 0.55],
-        [-0.35, -0.85], [0.35, -0.85],
-        [-0.35, 0.85], [0.35, 0.85],
-      ];
-      for (const [vx, vz] of vramOffsets) {
-        const chip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.26), vramMat);
-        chip.position.set(vx - 0.3, 0.08, vz);
-        pcbGroup.add(chip);
-      }
-
-      // VRM Chokes & Capacitors
-      const vrmMat = makeMat(0x475569, 0.75, 0.35, 0x000000, 0, 0xeab308);
-      for (let i = 0; i < 8; i++) {
-        const choke = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.22), vrmMat);
-        choke.position.set(1.45, 0.12, -0.85 + i * 0.24);
-        pcbGroup.add(choke);
-      }
-      root.add(pcbGroup);
-      layerGroups.pcb = pcbGroup;
-
-      // 2. SILICON GPU DIE LAYER
-      const dieGroup = new THREE.Group();
-      const substrateMat = makeMat(0x065f46, 0.35, 0.5, 0x000000, 0, 0xef4444);
-      const pkg = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.07, 1.15), substrateMat);
-      pkg.position.set(-0.3, 0.09, 0);
-      dieGroup.add(pkg);
-
-      const siliconMat = makeMat(0x38bdf8, 0.95, 0.08, accent, 0.35, 0xff0000);
-      if (prototype.shroudStyle === 'chiplet-amd') {
-        // RX 7900 XTX: 1 central GCD + 6 surrounding MCD chiplets!
-        const gcd = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.62), siliconMat);
-        gcd.position.set(-0.3, 0.14, 0);
-        dieGroup.add(gcd);
-        const mcdMat = makeMat(0xf43f5e, 0.95, 0.1, 0xef4444, 0.25, 0xff5500);
-        for (const side of [-1, 1]) {
-          for (let j = -1; j <= 1; j++) {
-            const mcd = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.18), mcdMat);
-            mcd.position.set(-0.3 + side * 0.4, 0.14, j * 0.24);
-            dieGroup.add(mcd);
+        model.traverse((child) => {
+          const n = child.name || '';
+          if (
+            n.startsWith('Layer_Backplate') ||
+            n.startsWith('Layer_Seal') ||
+            n.startsWith('Layer_PCB') ||
+            n.startsWith('Layer_Die') ||
+            n.startsWith('Layer_Heatsink') ||
+            n.startsWith('Layer_Shroud') ||
+            n.startsWith('Layer_Nameplate') ||
+            n.startsWith('Layer_IHS')
+          ) {
+            const keyName = n.split('.')[0];
+            layerMap[keyName] = { obj: child, baseY: child.position.y };
           }
-        }
-      } else {
-        const dieW = prototype.dieSizeMm2 > 550 ? 0.72 : 0.56;
-        const dieMesh = new THREE.Mesh(new THREE.BoxGeometry(dieW, 0.09, dieW * 0.92), siliconMat);
-        dieMesh.position.set(-0.3, 0.14, 0);
-        dieGroup.add(dieMesh);
-      }
-      root.add(dieGroup);
-      layerGroups.die = dieGroup;
-
-      // 3. BACKPLATE LAYER (Bottom Y = -0.22)
-      const bpGroup = new THREE.Group();
-      const bpMat = makeMat(secondary, 0.75, 0.3, 0x000000, 0, 0x2563eb);
-      const bpMesh = new THREE.Mesh(new THREE.BoxGeometry(cardLen, 0.09, cardWid), bpMat);
-      bpMesh.position.set(0, -0.2, 0);
-      bpGroup.add(bpMesh);
-
-      // Decorative accent bar on backplate
-      const bpAccent = makeMat(accent, 0.4, 0.2, accent, 0.85, 0x06b6d4);
-      const bpStrip = new THREE.Mesh(new THREE.BoxGeometry(cardLen * 0.55, 0.04, 0.12), bpAccent);
-      bpStrip.position.set(-0.3, -0.24, -cardWid * 0.35);
-      bpGroup.add(bpStrip);
-      root.add(bpGroup);
-      layerGroups.backplate = bpGroup;
-
-      // 4. WARRANTY SEAL ("ПЛОМБА") on backplate retention screw
-      const sealGroup = new THREE.Group();
-      const sealMat = makeMat(0xef4444, 0.3, 0.2, 0xf59e0b, 0.65, 0xfef08a);
-      const sealDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 24), sealMat);
-      sealDisc.position.set(-0.3, -0.27, 0.55);
-      sealGroup.add(sealDisc);
-      // Also a top-side tamper tab visible from default front angle
-      const sealTab = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.26), sealMat);
-      sealTab.position.set(-0.3, 0.94, -cardWid * 0.48);
-      sealGroup.add(sealTab);
-      root.add(sealGroup);
-      layerGroups.seal = sealGroup;
-
-      // 5. HEATSINK & COPPER HEATPIPES (Y = +0.42)
-      const hsGroup = new THREE.Group();
-      const finMat = makeMat(0x94a3b8, 0.85, 0.3, 0x000000, 0, 0xf97316);
-      const finCount = 26;
-      for (let i = 0; i < finCount; i++) {
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, cardWid * 0.88), finMat);
-        fin.position.set(-cardLen * 0.44 + (i / (finCount - 1)) * cardLen * 0.88, 0.44, 0);
-        hsGroup.add(fin);
-      }
-      // Copper Heatpipes & Vapor Chamber
-      const copperMat = makeMat(0xd97706, 0.92, 0.18, 0x000000, 0, 0xff2200);
-      const vaporBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 1.4), copperMat);
-      vaporBase.position.set(-0.3, 0.21, 0);
-      hsGroup.add(vaporBase);
-
-      for (let p = -2; p <= 2; p++) {
-        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, cardLen * 0.86, 12), copperMat);
-        pipe.rotation.z = Math.PI / 2;
-        pipe.position.set(0, 0.34 + Math.abs(p) * 0.04, p * 0.38);
-        hsGroup.add(pipe);
-      }
-      root.add(hsGroup);
-      layerGroups.heatsink = hsGroup;
-
-      // 6. SHROUD LAYER (Y = +0.76)
-      const shroudGroup = new THREE.Group();
-      const shroudColor = prototype.shroudStyle === 'fe-dual' ? 0x334155 : prototype.shroudStyle === 'blower' ? 0x1e293b : 0x111827;
-      const shroudMat = makeMat(shroudColor, 0.72, 0.28, 0x000000, 0, 0x1d4ed8);
-
-      // Top & side rails of shroud
-      const railFront = new THREE.Mesh(new THREE.BoxGeometry(cardLen + 0.1, 0.72, 0.22), shroudMat);
-      railFront.position.set(0, 0.54, cardWid * 0.48);
-      shroudGroup.add(railFront);
-
-      const railBack = new THREE.Mesh(new THREE.BoxGeometry(cardLen + 0.1, 0.72, 0.22), shroudMat);
-      railBack.position.set(0, 0.54, -cardWid * 0.48);
-      shroudGroup.add(railBack);
-
-      const endCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, cardWid + 0.06), shroudMat);
-      endCap.position.set(cardLen * 0.5, 0.54, 0);
-      shroudGroup.add(endCap);
-
-      // Glowing RGB / Brand Accent Bar on side of shroud
-      const rgbMat = makeMat(accent, 0.2, 0.1, accent, 1.6, 0x00ffff);
-      const rgbBar = new THREE.Mesh(new THREE.BoxGeometry(cardLen * 0.72, 0.1, 0.08), rgbMat);
-      rgbBar.position.set(0, 0.72, -cardWid * 0.56);
-      shroudGroup.add(rgbBar);
-
-      if (prototype.shroudStyle === 'fe-dual') {
-        // Signature X-bridge frame for Founders Edition
-        const trimMat = makeMat(0xe2e8f0, 0.9, 0.18, 0x000000, 0, 0x60a5fa);
-        const bridge1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, cardWid * 1.15), trimMat);
-        bridge1.rotation.y = Math.PI / 5;
-        bridge1.position.set(0, 0.88, 0);
-        shroudGroup.add(bridge1);
-        const bridge2 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, cardWid * 1.15), trimMat);
-        bridge2.rotation.y = -Math.PI / 5;
-        bridge2.position.set(0, 0.88, 0);
-        shroudGroup.add(bridge2);
-      }
-
-      if (prototype.shroudStyle === 'blower') {
-        // Enclosed blower plate over left 65%
-        const cover = new THREE.Mesh(new THREE.BoxGeometry(cardLen * 0.62, 0.12, cardWid * 0.94), shroudMat);
-        cover.position.set(-cardLen * 0.18, 0.84, 0);
-        shroudGroup.add(cover);
-      }
-      root.add(shroudGroup);
-      layerGroups.shroud = shroudGroup;
-
-      // 7. SPINNING FANS LAYER (Y = +0.84)
-      const fansGroup = new THREE.Group();
-      const count = prototype.fanCount || 3;
-      const fanRadius = count === 3 ? 0.76 : count === 2 ? 0.92 : 0.78;
-      const bladeMat = makeMat(0x1f2937, 0.5, 0.35, 0x000000, 0, 0x38bdf8);
-      const ringMat = makeMat(accent, 0.4, 0.2, accent, 0.9, 0x38bdf8);
-
-      for (let f = 0; f < count; f++) {
-        const fx =
-          count === 1
-            ? cardLen * 0.28 // Blower turbine on right side
-            : count === 2
-            ? (f === 0 ? -1.18 : 1.18)
-            : (f - 1) * 1.78;
-
-        // Outer fan ring
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(fanRadius + 0.05, 0.045, 12, 36), ringMat);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.set(fx, 0.84, 0);
-        fansGroup.add(ring);
-
-        // Spinning rotor
-        const rotor = new THREE.Group();
-        rotor.position.set(fx, 0.84, 0);
-
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 24), makeMat(0x0f172a, 0.8, 0.2));
-        rotor.add(hub);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.16, 20), ringMat);
-        rotor.add(cap);
-
-        const bladeNum = count === 1 ? 15 : 9;
-        for (let b = 0; b < bladeNum; b++) {
-          const angle = (b / bladeNum) * Math.PI * 2;
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(fanRadius * 0.78, 0.04, 0.2), bladeMat);
-          blade.position.set(Math.cos(angle) * (fanRadius * 0.5), 0, Math.sin(angle) * (fanRadius * 0.5));
-          blade.rotation.y = -angle;
-          blade.rotation.x = 0.38;
-          rotor.add(blade);
-        }
-
-        fansGroup.add(rotor);
-        // Counter-rotate center fan on 3-fan cards!
-        fanRotors.push({ mesh: rotor, dir: count === 3 && f === 1 ? -1 : 1 });
-      }
-      root.add(fansGroup);
-      layerGroups.fans = fansGroup;
-    } else {
-      // ==================== BUILD 3D CPU MODEL ====================
-      const isXeon = prototype.shroudStyle === 'cpu-xeon';
-      const isTall = prototype.shroudStyle === 'cpu-lga1851' || prototype.shroudStyle === 'cpu-lga1700';
-      const subW = isXeon ? 3.5 : 2.6;
-      const subD = isXeon ? 3.9 : isTall ? 3.2 : 2.6;
-
-      // 1. PCB Substrate + Underside Pads / PGA Pins!
-      const pcbGroup = new THREE.Group();
-      const subColor = prototype.brand === 'Intel' ? (isXeon ? 0x065f46 : 0x0369a1) : 0x047857;
-      const subMat = makeMat(subColor, 0.35, 0.45, 0x000000, 0, 0x1d4ed8);
-      const substrate = new THREE.Mesh(new THREE.BoxGeometry(subW, 0.16, subD), subMat);
-      pcbGroup.add(substrate);
-
-      // Gold Pin-1 alignment triangle
-      const goldMat = makeMat(0xfbbf24, 0.92, 0.18, 0x000000, 0, 0x38bdf8);
-      const tri = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.24), goldMat);
-      tri.position.set(-subW / 2 + 0.22, 0.01, subD / 2 - 0.22);
-      pcbGroup.add(tri);
-
-      // Underside: Either Real 3D Gold PGA Pins (AMD Athlon!) OR LGA Gold Contact Pad Matrix!
-      if (prototype.hasPins) {
-        const pinGeo = new THREE.CylinderGeometry(0.022, 0.018, 0.22, 6);
-        const gridN = 12;
-        for (let ix = 0; ix < gridN; ix++) {
-          for (let iz = 0; iz < gridN; iz++) {
-            // Leave center square open like real AM4 PGA
-            if (ix >= 4 && ix <= 7 && iz >= 4 && iz <= 7) continue;
-            const pin = new THREE.Mesh(pinGeo, goldMat);
-            pin.position.set(
-              -subW * 0.42 + (ix / (gridN - 1)) * subW * 0.84,
-              -0.18,
-              -subD * 0.42 + (iz / (gridN - 1)) * subD * 0.84
-            );
-            pcbGroup.add(pin);
+          if (n.startsWith('Layer_Fan_')) {
+            const isRear = n.includes('Rear');
+            const isCenter = n.includes('_1');
+            fanRotors.push({ obj: child, dir: isCenter ? -1 : 1, baseY: child.position.y, isRear });
           }
-        }
-      } else {
-        // LGA gold contact pads plate + center SMD array
-        const padRing = new THREE.Mesh(new THREE.BoxGeometry(subW * 0.88, 0.04, subD * 0.88), goldMat);
-        padRing.position.set(0, -0.09, 0);
-        pcbGroup.add(padRing);
-        const centerCut = new THREE.Mesh(new THREE.BoxGeometry(subW * 0.38, 0.05, subD * 0.42), subMat);
-        centerCut.position.set(0, -0.095, 0);
-        pcbGroup.add(centerCut);
+
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            if (n.startsWith('Layer_Nameplate') && dynPlateTex) {
+              const plateMat = new THREE.MeshStandardMaterial({
+                map: dynPlateTex,
+                emissive: new THREE.Color(0xffffff),
+                emissiveMap: dynPlateTex,
+                emissiveIntensity: 0.9,
+                roughness: 0.2,
+                metalness: 0.25,
+              });
+              mesh.material = plateMat;
+            }
+
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const m of mats) {
+              if (m instanceof THREE.MeshStandardMaterial) {
+                const isHot = n.includes('Die') || n.includes('Heatsink');
+                standardMats.push({
+                  mat: m,
+                  baseColor: m.color.clone(),
+                  baseEmissive: m.emissive.clone(),
+                  baseEmissiveIntensity: m.emissiveIntensity,
+                  hotColor: new THREE.Color(isHot ? 0xff2200 : n.includes('PCB') ? 0xf97316 : 0x1d4ed8),
+                });
+              }
+            }
+          }
+        });
+
+        setLoading(false);
+      },
+      undefined,
+      () => {
+        if (!disposed) setLoading(false);
       }
-      root.add(pcbGroup);
-      layerGroups.pcb = pcbGroup;
+    );
 
-      // 2. SILICON DIES UNDER IHS!
-      const dieGroup = new THREE.Group();
-      const siliconMat = makeMat(0x38bdf8, 0.96, 0.06, accent, 0.45, 0xff1100);
-      const iodMat = makeMat(0xa855f7, 0.92, 0.1, 0x8b5cf6, 0.35, 0xf97316);
-
-      if (prototype.shroudStyle === 'cpu-am5') {
-        // I/O Die + 1 or 2 Zen 5 CCDs
-        const iod = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.1, 0.72), iodMat);
-        iod.position.set(0, 0.13, -0.42);
-        dieGroup.add(iod);
-
-        const ccdCount = prototype.chipletCount === 3 ? 2 : 1;
-        for (let c = 0; c < ccdCount; c++) {
-          const ccd = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.11, 0.48), siliconMat);
-          ccd.position.set(ccdCount === 2 ? (c === 0 ? -0.45 : 0.45) : 0, 0.135, 0.45);
-          dieGroup.add(ccd);
-        }
-      } else if (prototype.shroudStyle === 'cpu-lga1851') {
-        // 4 Arrow Lake Foveros Tiles
-        const tileSpecs = [
-          { x: -0.35, z: -0.45, w: 0.9, d: 0.75, mat: siliconMat },
-          { x: 0.55, z: -0.45, w: 0.55, d: 0.75, mat: iodMat },
-          { x: -0.35, z: 0.45, w: 0.85, d: 0.65, mat: iodMat },
-          { x: 0.55, z: 0.45, w: 0.55, d: 0.65, mat: siliconMat },
-        ];
-        for (const ts of tileSpecs) {
-          const tile = new THREE.Mesh(new THREE.BoxGeometry(ts.w, 0.1, ts.d), ts.mat);
-          tile.position.set(ts.x, 0.13, ts.z);
-          dieGroup.add(tile);
-        }
-      } else {
-        // Monolithic Die (Xeon huge 306mm2, i9-14900K tall, Athlon APU)
-        const dw = isXeon ? 1.45 : 0.9;
-        const dd = isXeon ? 1.85 : isTall ? 1.55 : 0.95;
-        const die = new THREE.Mesh(new THREE.BoxGeometry(dw, 0.11, dd), siliconMat);
-        die.position.set(0, 0.13, 0);
-        dieGroup.add(die);
-      }
-      root.add(dieGroup);
-      layerGroups.die = dieGroup;
-
-      // 3. DELIDDABLE IHS HEATSPREADER
-      const ihsGroup = new THREE.Group();
-      const ihsMat = makeMat(0xdbeafe, 0.92, 0.16, 0x000000, 0, 0xf97316);
-      const ihsTop = new THREE.Mesh(new THREE.BoxGeometry(subW * 0.78, 0.24, subD * 0.78), ihsMat);
-      ihsTop.position.set(0, 0.26, 0);
-      ihsGroup.add(ihsTop);
-
-      // Subtle glowing brand accent strip etched on IHS
-      const etchMat = makeMat(accent, 0.3, 0.1, accent, 1.1, 0x00ffff);
-      const etch = new THREE.Mesh(new THREE.BoxGeometry(subW * 0.48, 0.03, 0.12), etchMat);
-      etch.position.set(0, 0.385, -subD * 0.18);
-      ihsGroup.add(etch);
-      root.add(ihsGroup);
-      layerGroups.ihs = ihsGroup;
-
-      // 4. WARRANTY SEAL on CPU edge
-      const sealGroup = new THREE.Group();
-      const sealMat = makeMat(0xef4444, 0.3, 0.2, 0xf59e0b, 0.7, 0xfef08a);
-      const seal = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.08, 0.25), sealMat);
-      seal.position.set(subW * 0.34, 0.41, subD * 0.32);
-      sealGroup.add(seal);
-      root.add(sealGroup);
-      layerGroups.seal = sealGroup;
-    }
-
-    // Resize listener
     const handleResize = () => {
       if (!container) return;
       const w = container.clientWidth || 640;
@@ -1117,7 +744,6 @@ const HardwareCanvas3D: React.FC<CanvasProps> = ({
     };
     window.addEventListener('resize', handleResize);
 
-    // Animation Loop
     let rafId = 0;
     const clock = new THREE.Clock();
 
@@ -1127,73 +753,107 @@ const HardwareCanvas3D: React.FC<CanvasProps> = ({
       const s = stateRef.current;
 
       controls.autoRotate = s.autoRotate;
-      controls.autoRotateSpeed = 1.4;
+      controls.autoRotateSpeed = 1.3;
       controls.update();
 
-      // Spin fans according to RPM
-      const radPerSec = (s.fanRpm / 60) * Math.PI * 0.45;
-      for (const f of fanRotors) {
-        f.mesh.rotation.y += radPerSec * dt * f.dir;
-      }
-
-      // Apply Exploded View & Layer Visibility smoothly
       const exp = s.explode;
-      if (layerGroups.backplate) {
-        layerGroups.backplate.visible = s.layers.showBackplate;
-        layerGroups.backplate.position.y = THREE.MathUtils.lerp(layerGroups.backplate.position.y, -exp * 1.45, 0.12);
-      }
-      if (layerGroups.heatsink) {
-        layerGroups.heatsink.visible = s.layers.showHeatsink;
-        layerGroups.heatsink.position.y = THREE.MathUtils.lerp(layerGroups.heatsink.position.y, exp * 1.1, 0.12);
-      }
-      if (layerGroups.shroud) {
-        layerGroups.shroud.visible = s.layers.showShroud;
-        layerGroups.shroud.position.y = THREE.MathUtils.lerp(layerGroups.shroud.position.y, exp * 2.15, 0.12);
-      }
-      if (layerGroups.fans) {
-        layerGroups.fans.visible = s.layers.showFans;
-        layerGroups.fans.position.y = THREE.MathUtils.lerp(layerGroups.fans.position.y, exp * 2.95, 0.12);
-      }
-      if (layerGroups.ihs) {
-        layerGroups.ihs.visible = s.layers.showIhs;
-        layerGroups.ihs.position.y = THREE.MathUtils.lerp(layerGroups.ihs.position.y, exp * 1.7, 0.12);
-      }
-      if (layerGroups.seal) {
-        // Animate peeling off when sealIntact becomes false
-        const targetY = s.layers.sealIntact ? exp * 2.15 : 3.2;
-        const targetRot = s.layers.sealIntact ? 0 : 1.1;
-        layerGroups.seal.position.y = THREE.MathUtils.lerp(layerGroups.seal.position.y, targetY, 0.12);
-        layerGroups.seal.rotation.x = THREE.MathUtils.lerp(layerGroups.seal.rotation.x, targetRot, 0.12);
-        layerGroups.seal.visible = s.layers.sealIntact || layerGroups.seal.position.y < 2.9;
+      const radPerSec = (s.fanRpm / 60) * Math.PI * 0.45;
+
+      // Spin all Blender GLB fans (including 4th rear fan on ROG Astral!)
+      for (const f of fanRotors) {
+        f.obj.visible = s.layers.showFans;
+        f.obj.rotation.y += radPerSec * dt * f.dir;
+        const targetY = f.baseY + (f.isRear ? -exp * 1.65 : exp * 2.85);
+        f.obj.position.y = THREE.MathUtils.lerp(f.obj.position.y, targetY, 0.12);
       }
 
-      // Apply Wireframe & Thermal Vision Mode
-      for (const mat of materialsToToggle) {
-        mat.wireframe = s.wireframeMode;
+      if (layerMap.Layer_Backplate) {
+        layerMap.Layer_Backplate.obj.visible = s.layers.showBackplate;
+        layerMap.Layer_Backplate.obj.position.y = THREE.MathUtils.lerp(
+          layerMap.Layer_Backplate.obj.position.y,
+          layerMap.Layer_Backplate.baseY - exp * 1.4,
+          0.12
+        );
       }
-      for (const tm of thermalMaterials) {
+      if (layerMap.Layer_Heatsink) {
+        layerMap.Layer_Heatsink.obj.visible = s.layers.showHeatsink;
+        layerMap.Layer_Heatsink.obj.position.y = THREE.MathUtils.lerp(
+          layerMap.Layer_Heatsink.obj.position.y,
+          layerMap.Layer_Heatsink.baseY + exp * 1.05,
+          0.12
+        );
+      }
+      if (layerMap.Layer_Shroud) {
+        layerMap.Layer_Shroud.obj.visible = s.layers.showShroud;
+        layerMap.Layer_Shroud.obj.position.y = THREE.MathUtils.lerp(
+          layerMap.Layer_Shroud.obj.position.y,
+          layerMap.Layer_Shroud.baseY + exp * 2.15,
+          0.12
+        );
+      }
+      if (layerMap.Layer_Nameplate) {
+        layerMap.Layer_Nameplate.obj.visible = s.layers.showShroud;
+        layerMap.Layer_Nameplate.obj.position.y = THREE.MathUtils.lerp(
+          layerMap.Layer_Nameplate.obj.position.y,
+          layerMap.Layer_Nameplate.baseY + exp * 2.15,
+          0.12
+        );
+      }
+      if (layerMap.Layer_IHS) {
+        layerMap.Layer_IHS.obj.visible = s.layers.showIhs;
+        layerMap.Layer_IHS.obj.position.y = THREE.MathUtils.lerp(
+          layerMap.Layer_IHS.obj.position.y,
+          layerMap.Layer_IHS.baseY + exp * 1.8,
+          0.12
+        );
+      }
+      if (layerMap.Layer_Seal) {
+        const targetY = s.layers.sealIntact
+          ? layerMap.Layer_Seal.baseY + exp * 2.15
+          : layerMap.Layer_Seal.baseY + 3.4;
+        layerMap.Layer_Seal.obj.position.y = THREE.MathUtils.lerp(layerMap.Layer_Seal.obj.position.y, targetY, 0.12);
+        layerMap.Layer_Seal.obj.rotation.x = THREE.MathUtils.lerp(
+          layerMap.Layer_Seal.obj.rotation.x,
+          s.layers.sealIntact ? 0 : 1.1,
+          0.12
+        );
+        layerMap.Layer_Seal.obj.visible = s.layers.sealIntact || layerMap.Layer_Seal.obj.position.y < layerMap.Layer_Seal.baseY + 3.0;
+      }
+
+      for (const sm of standardMats) {
+        sm.mat.wireframe = s.wireframeMode;
         if (s.thermalMode) {
-          tm.mat.color.lerp(tm.hotColor, 0.15);
-          tm.mat.emissive.lerp(tm.hotColor, 0.15);
-          tm.mat.emissiveIntensity = 0.65;
+          sm.mat.color.lerp(sm.hotColor, 0.14);
+          sm.mat.emissive.lerp(sm.hotColor, 0.14);
+          sm.mat.emissiveIntensity = 0.7;
         } else {
-          tm.mat.color.lerp(tm.baseColor, 0.15);
-          tm.mat.emissive.lerp(tm.baseEmissive, 0.15);
+          sm.mat.color.lerp(sm.baseColor, 0.14);
+          sm.mat.emissive.lerp(sm.baseEmissive, 0.14);
+          sm.mat.emissiveIntensity = sm.baseEmissiveIntensity;
         }
       }
 
       renderer.render(scene, camera);
     };
-
     animate();
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
       controls.dispose();
       renderer.dispose();
     };
-  }, [prototype.id]);
+  }, [prototype.id, prototype.modelUrl]);
 
-  return <div ref={containerRef} className="w-full h-[470px] cursor-grab active:cursor-grabbing" />;
+  return (
+    <div className="relative w-full h-[470px]">
+      {loading && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 text-xs font-mono text-emerald-300">
+          Loading Blender GLB model...
+        </div>
+      )}
+      <div ref={containerRef} className="w-full h-[470px] cursor-grab active:cursor-grabbing" />
+    </div>
+  );
 };

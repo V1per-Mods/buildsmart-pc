@@ -24,6 +24,7 @@ import { GPUS } from '../data/gpus';
 import { CurrencyCode, Language } from '../types/hardware';
 import { formatPrice } from '../data/currencies';
 import { t } from '../data/i18n';
+import { HardwareThumb } from './HardwareThumb';
 
 interface Props {
   currency: CurrencyCode;
@@ -172,52 +173,58 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
             ))}
           </div>
 
-          {/* Selectors + Winner Banner */}
+          {/* Selectors + 2D Blender Visual Appearance Cards */}
           <div className="grid md:grid-cols-11 gap-4 items-center">
-            <div className="md:col-span-5 glass-panel rounded-2xl p-4 border-l-4 border-l-cyan-400">
-              <div className="text-[11px] font-mono text-cyan-400 mb-1">GPU #1 (BLUE)</div>
-              <select
-                value={gpuAId}
-                onChange={(e) => setGpuAId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-semibold text-white"
-              >
-                {GPUS.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name} ({formatPrice(g.priceUsd, currency)})
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center justify-between mt-3 text-xs text-slate-400">
-                <span>{gpuA.vramGb}GB {gpuA.vramType} • {gpuA.tdpW}W</span>
-                <span className="font-mono font-bold text-emerald-300">{formatPrice(gpuA.priceUsd, currency)}</span>
+            <div className="md:col-span-5 glass-panel rounded-3xl p-4 border-l-4 border-l-cyan-400 flex items-center gap-3.5">
+              <HardwareThumb gpu={gpuA} size="lg" />
+              <div className="flex-1 min-w-0">
+                <div className="text-[11px] font-mono text-cyan-400 mb-1">GPU #1 • {gpuA.asusEdition || gpuA.brand}</div>
+                <select
+                  value={gpuAId}
+                  onChange={(e) => setGpuAId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-semibold text-white"
+                >
+                  {GPUS.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} ({formatPrice(g.priceUsd, currency)})
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center justify-between mt-2.5 text-xs text-slate-400">
+                  <span>{gpuA.vramGb}GB {gpuA.vramType} • {gpuA.tdpW}W</span>
+                  <span className="font-mono font-bold text-emerald-300">{formatPrice(gpuA.priceUsd, currency)}</span>
+                </div>
               </div>
             </div>
 
             <div className="md:col-span-1 flex justify-center">
               <button
                 onClick={() => { setGpuAId(gpuBId); setGpuBId(gpuAId); }}
-                className="w-10 h-10 rounded-full bg-slate-900 border border-slate-700 hover:border-cyan-400 flex items-center justify-center text-cyan-300 transition cursor-pointer"
+                className="w-10 h-10 rounded-full bg-black/60 border border-white/15 hover:border-emerald-400 flex items-center justify-center text-emerald-300 transition cursor-pointer"
               >
                 <ArrowLeftRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="md:col-span-5 glass-panel rounded-2xl p-4 border-l-4 border-l-violet-400">
-              <div className="text-[11px] font-mono text-violet-400 mb-1">GPU #2 (VIOLET)</div>
-              <select
-                value={gpuBId}
-                onChange={(e) => setGpuBId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-semibold text-white"
-              >
-                {GPUS.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name} ({formatPrice(g.priceUsd, currency)})
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center justify-between mt-3 text-xs text-slate-400">
-                <span>{gpuB.vramGb}GB {gpuB.vramType} • {gpuB.tdpW}W</span>
-                <span className="font-mono font-bold text-emerald-300">{formatPrice(gpuB.priceUsd, currency)}</span>
+            <div className="md:col-span-5 glass-panel rounded-3xl p-4 border-l-4 border-l-violet-400 flex items-center gap-3.5">
+              <HardwareThumb gpu={gpuB} size="lg" />
+              <div className="flex-1 min-w-0">
+                <div className="text-[11px] font-mono text-violet-400 mb-1">GPU #2 • {gpuB.asusEdition || gpuB.brand}</div>
+                <select
+                  value={gpuBId}
+                  onChange={(e) => setGpuBId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-semibold text-white"
+                >
+                  {GPUS.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} ({formatPrice(g.priceUsd, currency)})
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center justify-between mt-2.5 text-xs text-slate-400">
+                  <span>{gpuB.vramGb}GB {gpuB.vramType} • {gpuB.tdpW}W</span>
+                  <span className="font-mono font-bold text-emerald-300">{formatPrice(gpuB.priceUsd, currency)}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -314,50 +321,56 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
           </div>
 
           <div className="grid md:grid-cols-11 gap-4 items-center">
-            <div className="md:col-span-5 glass-panel rounded-2xl p-4 border-l-4 border-l-cyan-400">
-              <div className="text-[11px] font-mono text-cyan-400 mb-1">CPU #1 (BLUE)</div>
-              <select
-                value={cpuAId}
-                onChange={(e) => setCpuAId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-semibold text-white"
-              >
-                {CPUS.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.socket} • {formatPrice(c.priceUsd, currency)})
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center justify-between mt-3 text-xs text-slate-400">
-                <span>{cpuA.cores}C/{cpuA.threads}T • {cpuA.boostGhz}GHz • L3 {cpuA.l3CacheMb}MB</span>
-                <span className="font-mono font-bold text-emerald-300">{formatPrice(cpuA.priceUsd, currency)}</span>
+            <div className="md:col-span-5 glass-panel rounded-3xl p-4 border-l-4 border-l-cyan-400 flex items-center gap-3.5">
+              <HardwareThumb cpu={cpuA} size="lg" />
+              <div className="flex-1 min-w-0">
+                <div className="text-[11px] font-mono text-cyan-400 mb-1">CPU #1 • {cpuA.socket}</div>
+                <select
+                  value={cpuAId}
+                  onChange={(e) => setCpuAId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-semibold text-white"
+                >
+                  {CPUS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.socket} • {formatPrice(c.priceUsd, currency)})
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center justify-between mt-2.5 text-xs text-slate-400">
+                  <span>{cpuA.cores}C/{cpuA.threads}T • {cpuA.boostGhz}GHz</span>
+                  <span className="font-mono font-bold text-emerald-300">{formatPrice(cpuA.priceUsd, currency)}</span>
+                </div>
               </div>
             </div>
 
             <div className="md:col-span-1 flex justify-center">
               <button
                 onClick={() => { setCpuAId(cpuBId); setCpuBId(cpuAId); }}
-                className="w-10 h-10 rounded-full bg-slate-900 border border-slate-700 hover:border-cyan-400 flex items-center justify-center text-cyan-300 transition cursor-pointer"
+                className="w-10 h-10 rounded-full bg-black/60 border border-white/15 hover:border-emerald-400 flex items-center justify-center text-emerald-300 transition cursor-pointer"
               >
                 <ArrowLeftRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="md:col-span-5 glass-panel rounded-2xl p-4 border-l-4 border-l-violet-400">
-              <div className="text-[11px] font-mono text-violet-400 mb-1">CPU #2 (VIOLET)</div>
-              <select
-                value={cpuBId}
-                onChange={(e) => setCpuBId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-semibold text-white"
-              >
-                {CPUS.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.socket} • {formatPrice(c.priceUsd, currency)})
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center justify-between mt-3 text-xs text-slate-400">
-                <span>{cpuB.cores}C/{cpuB.threads}T • {cpuB.boostGhz}GHz • L3 {cpuB.l3CacheMb}MB</span>
-                <span className="font-mono font-bold text-emerald-300">{formatPrice(cpuB.priceUsd, currency)}</span>
+            <div className="md:col-span-5 glass-panel rounded-3xl p-4 border-l-4 border-l-violet-400 flex items-center gap-3.5">
+              <HardwareThumb cpu={cpuB} size="lg" />
+              <div className="flex-1 min-w-0">
+                <div className="text-[11px] font-mono text-violet-400 mb-1">CPU #2 • {cpuB.socket}</div>
+                <select
+                  value={cpuBId}
+                  onChange={(e) => setCpuBId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-semibold text-white"
+                >
+                  {CPUS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.socket} • {formatPrice(c.priceUsd, currency)})
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center justify-between mt-2.5 text-xs text-slate-400">
+                  <span>{cpuB.cores}C/{cpuB.threads}T • {cpuB.boostGhz}GHz</span>
+                  <span className="font-mono font-bold text-emerald-300">{formatPrice(cpuB.priceUsd, currency)}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -473,9 +486,10 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
                     className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/65 border border-slate-800 hover:border-slate-700 transition"
                   >
                     <div className="flex items-center gap-3 min-w-[220px] flex-1">
-                      <span className="w-7 text-center font-mono text-xs font-bold text-slate-400">#{idx + 1}</span>
-                      <div>
-                        <div className="font-semibold text-sm text-white">{g.name}</div>
+                      <span className="w-6 text-center font-mono text-xs font-bold text-slate-400">#{idx + 1}</span>
+                      <HardwareThumb gpu={g} size="sm" showTag={false} />
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-white truncate">{g.name}</div>
                         <div className="text-[11px] text-slate-400">
                           {g.vramGb}GB {g.vramType} • {g.architecture} • {g.tdpW}W
                         </div>
@@ -517,9 +531,10 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
                     className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/65 border border-slate-800 hover:border-slate-700 transition"
                   >
                     <div className="flex items-center gap-3 min-w-[220px] flex-1">
-                      <span className="w-7 text-center font-mono text-xs font-bold text-slate-400">#{idx + 1}</span>
-                      <div>
-                        <div className="font-semibold text-sm text-white">{c.name}</div>
+                      <span className="w-6 text-center font-mono text-xs font-bold text-slate-400">#{idx + 1}</span>
+                      <HardwareThumb cpu={c} size="sm" showTag={false} />
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-white truncate">{c.name}</div>
                         <div className="text-[11px] text-slate-400">
                           {c.socket} • {c.cores}C/{c.threads}T • {c.boostGhz}GHz • L3 {c.l3CacheMb}MB
                         </div>

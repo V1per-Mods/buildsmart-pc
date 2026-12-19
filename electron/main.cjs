@@ -6,13 +6,14 @@ let mainWindow;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1440,
+    width: 1460,
     height: 920,
     minWidth: 1080,
-    minHeight: 720,
+    minHeight: 700,
+    frame: false,
+    titleBarStyle: 'hidden',
     title: 'BuildSmart Desktop Pro — 3D Hardware Lab & PC Builder (Dec 2026)',
-    backgroundColor: '#06080F',
-    autoHideMenuBar: true,
+    backgroundColor: '#0A0D0E',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -54,6 +55,15 @@ ipcMain.handle('open-external', (_event, url) => {
   if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
     return shell.openExternal(url);
   }
+});
+
+ipcMain.handle('window-control', (_event, action) => {
+  if (!mainWindow) return;
+  if (action === 'minimize') mainWindow.minimize();
+  else if (action === 'maximize') {
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+  } else if (action === 'close') mainWindow.close();
 });
 
 app.whenReady().then(() => {

@@ -2,6 +2,7 @@ node_modules
 release
 electron
 installer
+blender_scripts
 dist
 .git
 *.log

@@ -1,5 +1,5 @@
 export type Language = 'en' | 'ru';
-export type CurrencyCode = 'USD' | 'EUR' | 'GBP' | 'RUB' | 'UAH' | 'JPY';
+export type CurrencyCode = 'USD' | 'UAH' | 'EUR' | 'GBP' | 'PLN';
 export type PriceMode = 'street2026' | 'msrp';
 export type XboxThemeId = 'xbox-emerald' | 'obsidian-carbon' | 'rdna-crimson' | 'blackwell-cyber' | 'xeon-gold';
 export type FloatIntensity = 'calm' | 'smooth' | 'ultra';
@@ -8,16 +8,16 @@ export interface UserPreferences {
   lang: Language;
   currency: CurrencyCode;
   priceMode: PriceMode;
-  marketAdjustmentPct: number; // -40 to +60
-  taxPct: number;              // 0 to 25
-  ocPct: number;               // -15 to +25 (affects FPS & TDP)
-  kwhCostUsd: number;          // 0.05 to 0.60
-  dailyHours: number;          // 1 to 16
+  marketAdjustmentPct: number;
+  taxPct: number;
+  ocPct: number;
+  kwhCostUsd: number;
+  dailyHours: number;
   xboxTheme: XboxThemeId;
   accentHex: string;
   floatIntensity: FloatIntensity;
-  tileScale: number;           // 0.85 to 1.15
-  customPricesUsd: Record<string, number>; // manual price overrides per part ID
+  tileScale: number;
+  customPricesUsd: Record<string, number>;
 }
 
 export type GpuBrand = 'NVIDIA' | 'AMD';
@@ -37,10 +37,19 @@ export type SocketType =
 
 export type MemoryType = 'DDR5' | 'DDR4' | 'DDR4-ECC' | 'DDR3';
 
+export type AsusEdition =
+  | 'ROG Astral'
+  | 'ROG Strix'
+  | 'TUF Gaming'
+  | 'TUF Compact'
+  | 'ASUS PRIME'
+  | 'ASUS PRIME Compact';
+
 export interface Gpu {
   id: string;
   name: string;
   brand: GpuBrand;
+  asusEdition?: AsusEdition;
   series: string;
   architecture: string;
   year: number;
@@ -49,10 +58,11 @@ export interface Gpu {
   busWidth: number;
   boostClockMhz: number;
   tdpW: number;
-  priceUsd: number;     // REAL December 2026 street/retail price
+  priceUsd: number;     // Rozetka Dec 2026 UAH price converted via official NBU rate (45.22)
+  rozetkaUah?: number;  // Exact Rozetka UAH reference
   msrpUsd?: number;     // Original launch MSRP for comparison
-  rasterScore: number;  // 0-1000 scale (RTX 5090 = 1000)
-  rtScore: number;      // 0-1000 scale
+  rasterScore: number;
+  rtScore: number;
   aiTops: number;
   timeSpy: number;
   steelNomad: number;
@@ -78,9 +88,10 @@ export interface Cpu {
   boostGhz: number;
   l3CacheMb: number;
   tdpW: number;
-  priceUsd: number;     // REAL December 2026 street price
-  msrpUsd?: number;     // Launch MSRP
-  gamingScore: number;  // 0-1000 (9850X3D = 1000)
+  priceUsd: number;     // Rozetka Dec 2026 UAH price converted via NBU rate (45.22)
+  rozetkaUah?: number;
+  msrpUsd?: number;
+  gamingScore: number;
   productivityScore: number;
   cinebenchST: number;
   cinebenchMT: number;
@@ -176,7 +187,7 @@ export interface PcBuild {
   psuId: string;
   coolerId: string;
   ssdId: string;
-  ssdCount?: number; // 1 to 4 drives for freedom
+  ssdCount?: number;
   caseId: string;
   createdAt?: string;
 }
@@ -197,7 +208,7 @@ export interface BuildPreset {
 export interface StoreOffer {
   storeId: string;
   storeName: string;
-  region: 'US' | 'EU' | 'RU';
+  region: 'UA' | 'GLOBAL';
   priceUsd: number;
   inStock: boolean;
   deliveryRu: string;
@@ -226,7 +237,12 @@ export interface Prototype3D {
   id: string;
   kind: 'gpu' | 'cpu';
   brand: 'NVIDIA' | 'AMD' | 'Intel';
+  asusEdition?: AsusEdition;
+  modelUrl: string;
+  renderUrl: string;
   name: string;
+  nameplateTitle: string;
+  nameplateSub: string;
   subtitleRu: string;
   subtitleEn: string;
   architecture: string;
@@ -239,21 +255,9 @@ export interface Prototype3D {
   vramOrCache: string;
   accentColor: string;
   secondaryColor: string;
-  shroudStyle:
-    | 'fe-dual'
-    | 'triple-rgb'
-    | 'blower'
-    | 'amd-ref-triple'
-    | 'dual-compact'
-    | 'chiplet-amd'
-    | 'cpu-am5'
-    | 'cpu-lga1851'
-    | 'cpu-lga1700'
-    | 'cpu-xeon'
-    | 'cpu-athlon';
   fanCount?: number;
+  hasRearFan?: boolean;
   hasPins?: boolean;
-  chipletCount?: number;
   warrantySealText: string;
   hotspots: {
     id: string;
@@ -280,6 +284,7 @@ export interface DesktopBridge {
     appVersion: string;
   }>;
   openExternal: (url: string) => Promise<void>;
+  windowControl?: (action: 'minimize' | 'maximize' | 'close') => Promise<void>;
 }
 
 declare global {

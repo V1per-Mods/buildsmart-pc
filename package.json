@@ -1,7 +1,7 @@
 {
   "name": "buildsmart",
-  "version": "2.6.0",
-  "description": "BuildSmart — Next-Gen PC Builder, FPS Calculator, Benchmarks & 3D Hardware Lab (December 2026)",
+  "version": "3.0.0",
+  "description": "BuildSmart — Xbox-Style PC Builder, Rozetka Dec 2026 NBU Prices & Blender 3D Hardware Lab",
   "main": "electron/main.cjs",
   "homepage": "./",
   "scripts": {
