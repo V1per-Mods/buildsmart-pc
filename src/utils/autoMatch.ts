@@ -20,18 +20,6 @@ export const DEFAULT_PREFS: UserPreferences = {
   customPricesUsd: {},
 };
 
-// Standalone Zero-Install Portable Windows .EXE (100% Browser-Independent Electron App with all 15 Blender GLB models offline!)
-export const DESKTOP_MIRRORS = {
-  version: '4.0.0',
-  releaseDate: '2026-12-20',
-  directInstallerName: 'BuildSmart-Portable-2026.exe',
-  directInstallerUrl: 'https://github.com/V1per-Mods/buildsmart-pc/releases/latest/download/BuildSmart-Portable-2026.exe',
-  directInstallerSizeKb: 92000,
-  offlinePortableName: 'BuildSmart-Portable-2026.exe',
-  offlinePortableUrl: 'https://github.com/V1per-Mods/buildsmart-pc/releases/latest',
-  offlinePortableSizeMb: 92,
-};
-
 export function getCpuById(id: string, customCpus: Cpu[] = []): Cpu {
   return [...customCpus, ...CPUS].find((c) => c.id === id) || CPUS[0];
 }
@@ -356,40 +344,4 @@ export function decodeBuildFromHash(hash: string): PcBuild | null {
   } catch {
     return null;
   }
-}
-
-// Detect Desktop mode from either Electron preload OR native Windows Direct Installer launch token
-export function detectDesktopMode(): {
-  isDesktop: boolean;
-  hostSpecs?: {
-    hostname: string;
-    platform: string;
-    cpuModel: string;
-    cpuCores: number;
-    totalRamGb: number;
-    freeRamGb: number;
-    uptimeHours: number;
-    appVersion: string;
-  };
-} {
-  if (window.buildSmartDesktop?.isDesktop) {
-    return { isDesktop: true };
-  }
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('bs_desktop') === 'pro') {
-    return {
-      isDesktop: true,
-      hostSpecs: {
-        hostname: params.get('host') || 'WINDOWS-PC',
-        platform: params.get('os') || 'Windows 11 x64',
-        cpuModel: params.get('cpu') || 'Windows Desktop CPU',
-        cpuCores: Number(params.get('cores')) || navigator.hardwareConcurrency || 8,
-        totalRamGb: Number(params.get('ram')) || 16,
-        freeRamGb: Number(params.get('free')) || 8,
-        uptimeHours: 1.0,
-        appVersion: '2.7.0',
-      },
-    };
-  }
-  return { isDesktop: false };
 }

@@ -1,44 +1,31 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   AlertTriangle,
-  Box,
-  Download,
   Eye,
   EyeOff,
   Fan,
   Flame,
   Grid,
   Layers,
-  Lock,
-  Monitor,
   RotateCw,
+  Search,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Wrench,
 } from 'lucide-react';
 import { PROTOTYPES_3D } from '../data/prototypes3d';
-import { Language, Prototype3D } from '../types/hardware';
+import { GPUS } from '../data/gpus';
+import { gpuToPrototype3D } from '../utils/hardwareVisuals';
+import { Gpu, Language, Prototype3D } from '../types/hardware';
 import { t } from '../data/i18n';
 
 interface Props {
   lang: Language;
-  isDesktop: boolean;
   initialProtoId?: string;
-  initialHostSpecs?: {
-    hostname: string;
-    platform: string;
-    cpuModel: string;
-    cpuCores: number;
-    totalRamGb: number;
-    freeRamGb: number;
-  };
-  onOpenMirrorModal: () => void;
-  onDirectInstall: () => void;
+  customGpus?: Gpu[];
 }
 
 interface LayerState {
@@ -50,17 +37,52 @@ interface LayerState {
   showIhs: boolean;
 }
 
+type LabFilterCat = 'ALL' | 'NVIDIA' | 'AMD' | 'CLASSIC' | 'CPU' | 'BOARD' | 'POWER';
+
 export const HardwareLab3DView: React.FC<Props> = ({
   lang,
-  isDesktop,
   initialProtoId,
-  initialHostSpecs,
-  onOpenMirrorModal,
-  onDirectInstall,
+  customGpus = [],
 }) => {
   const isRu = lang === 'ru';
-  const [filterCat, setFilterCat] = useState<'ALL' | 'NVIDIA' | 'AMD-GPU' | 'CPU' | 'BOARD' | 'POWER'>('ALL');
-  const [selectedId, setSelectedId] = useState<string>(initialProtoId || PROTOTYPES_3D[0].id);
+  const [filterCat, setFilterCat] = useState<LabFilterCat>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Combine ALL 86+ GPUs (with their exact ASUS / MSI / Sapphire / Blower Blender chassis & dynamic nameplate) + CPUs + MB/RAM/SSD/PSU/Case!
+  const allModels = useMemo<Prototype3D[]>(() => {
+    const curatedGpuMap = new Map<string, Prototype3D>();
+    for (const p of PROTOTYPES_3D) {
+      if (p.kind === 'gpu') curatedGpuMap.set(p.id, p);
+    }
+    const nonGpuProtos = PROTOTYPES_3D.filter((p) => p.kind !== 'gpu');
+
+    const gpuModels: Prototype3D[] = [...customGpus, ...GPUS].map((gpu) => {
+      if (gpu.prototype3dId && curatedGpuMap.has(gpu.prototype3dId)) {
+        const curated = curatedGpuMap.get(gpu.prototype3dId)!;
+        // Keep exact GPU model name & edition even when using curated rich hotspots
+        const dyn = gpuToPrototype3D(gpu);
+        return {
+          ...curated,
+          id: gpu.prototype3dId,
+          name: gpu.name,
+          modelUrl: dyn.modelUrl,
+          renderUrl: dyn.renderUrl,
+          asusEdition: gpu.asusEdition,
+          nameplateTitle: dyn.nameplateTitle,
+          nameplateSub: dyn.nameplateSub,
+          accentColor: dyn.accentColor,
+          fanCount: dyn.fanCount,
+          hasRearFan: dyn.hasRearFan,
+          year: gpu.year,
+        };
+      }
+      return gpuToPrototype3D(gpu);
+    });
+
+    return [...gpuModels, ...nonGpuProtos];
+  }, [customGpus]);
+
+  const [selectedId, setSelectedId] = useState<string>(initialProtoId || allModels[0].id);
 
   const [explode, setExplode] = useState(0);
   const [fanRpm, setFanRpm] = useState(1950);
@@ -76,32 +98,45 @@ export const HardwareLab3DView: React.FC<Props> = ({
     showIhs: true,
   });
 
-  const [hostSpecs, setHostSpecs] = useState(initialHostSpecs || null);
-
   useEffect(() => {
-    if (initialProtoId && PROTOTYPES_3D.some((p) => p.id === initialProtoId)) {
+    if (initialProtoId && allModels.some((p) => p.id === initialProtoId)) {
       setSelectedId(initialProtoId);
     }
-  }, [initialProtoId]);
-
-  useEffect(() => {
-    if (isDesktop && window.buildSmartDesktop?.getHostSpecs) {
-      window.buildSmartDesktop.getHostSpecs().then(setHostSpecs).catch(() => {});
-    }
-  }, [isDesktop]);
+  }, [initialProtoId, allModels]);
 
   const filteredProtos = useMemo(() => {
-    return PROTOTYPES_3D.filter((p) => {
-      if (filterCat === 'NVIDIA') return p.kind === 'gpu' && p.brand === 'NVIDIA';
-      if (filterCat === 'AMD-GPU') return p.kind === 'gpu' && p.brand === 'AMD';
-      if (filterCat === 'CPU') return p.kind === 'cpu';
-      if (filterCat === 'BOARD') return p.kind === 'mobo' || p.kind === 'ram' || p.kind === 'ssd';
-      if (filterCat === 'POWER') return p.kind === 'psu' || p.kind === 'case';
-      return true;
-    });
-  }, [filterCat]);
+    const q = searchQuery.trim().toLowerCase();
+    return allModels.filter((p) => {
+      if (filterCat === 'NVIDIA' && !(p.kind === 'gpu' && p.brand === 'NVIDIA')) return false;
+      if (filterCat === 'AMD' && !(p.kind === 'gpu' && p.brand === 'AMD')) return false;
+      if (
+        filterCat === 'CLASSIC' &&
+        !(
+          p.kind === 'gpu' &&
+          (p.year <= 2021 ||
+            p.asusEdition === 'MSI Gaming X' ||
+            p.asusEdition === 'MSI Armor 2X' ||
+            p.asusEdition === 'Reference Blower' ||
+            p.asusEdition === 'Sapphire NITRO+')
+        )
+      ) {
+        return false;
+      }
+      if (filterCat === 'CPU' && p.kind !== 'cpu') return false;
+      if (filterCat === 'BOARD' && !(p.kind === 'mobo' || p.kind === 'ram' || p.kind === 'ssd')) return false;
+      if (filterCat === 'POWER' && !(p.kind === 'psu' || p.kind === 'case')) return false;
 
-  const activeProto = PROTOTYPES_3D.find((p) => p.id === selectedId) || PROTOTYPES_3D[0];
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        (p.asusEdition || '').toLowerCase().includes(q) ||
+        p.dieName.toLowerCase().includes(q) ||
+        p.architecture.toLowerCase().includes(q)
+      );
+    });
+  }, [allModels, filterCat, searchQuery]);
+
+  const activeProto = allModels.find((p) => p.id === selectedId) || allModels[0];
 
   const handleSelectProto = (id: string) => {
     setSelectedId(id);
@@ -140,98 +175,6 @@ export const HardwareLab3DView: React.FC<Props> = ({
     });
   };
 
-  // ===================== BROWSER MODE: LOCKED GATE WITH REAL BLENDER RENDERS =====================
-  if (!isDesktop) {
-    return (
-      <div className="space-y-6">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative glass-panel-glow rounded-3xl overflow-hidden border border-amber-400/35 p-6 sm:p-10"
-        >
-          <div className="max-w-3xl mx-auto text-center space-y-5 py-4">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center">
-              <Lock className="w-8 h-8 text-amber-300" />
-            </div>
-
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-mono font-bold">
-              <Sparkles className="w-3.5 h-3.5" />
-              {t(lang, 'lab3dLockedBadge')} • BLENDER 5.3 PBR MODELS
-            </div>
-
-            <h1 className="font-display font-bold text-2xl sm:text-4xl text-white leading-tight">
-              {t(lang, 'lab3dLockedTitle')}
-            </h1>
-
-            <p className="text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto">
-              {t(lang, 'lab3dLockedDesc')}
-            </p>
-
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <motion.button
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={onDirectInstall}
-                className="px-6 py-3.5 rounded-full font-display font-bold text-sm text-black bg-emerald-400 hover:bg-emerald-300 transition shadow-[0_0_28px_-6px_rgba(34,197,94,0.75)] flex items-center gap-2 cursor-pointer"
-              >
-                <Download className="w-5 h-5" />
-                {t(lang, 'downloadViaMirror')}
-              </motion.button>
-              <button
-                onClick={onOpenMirrorModal}
-                className="px-5 py-3.5 rounded-full font-display font-semibold text-xs text-white bg-white/10 hover:bg-white/20 border border-white/20 transition cursor-pointer"
-              >
-                {t(lang, 'downloadMirror2')}
-              </button>
-            </div>
-          </div>
-
-          {/* Real Blender-Rendered 2D Preview Grid of All ASUS & CPU Models */}
-          <div className="mt-8 pt-6 border-t border-white/10">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display font-bold text-xs uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                <Box className="w-4 h-4 text-emerald-400" />
-                {isRu
-                  ? 'Реальные 3D-модели из Blender внутри ПК-приложения (.exe)'
-                  : 'Real Textured Blender 3D Models Unlocked Inside Desktop App (.exe)'}
-              </h2>
-              <span className="text-[11px] font-mono text-amber-300">LOCKED IN WEB</span>
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {PROTOTYPES_3D.map((proto) => (
-                <button
-                  key={proto.id}
-                  onClick={onOpenMirrorModal}
-                  className="group text-left p-3.5 rounded-2xl xbox-tile overflow-hidden cursor-pointer flex flex-col justify-between"
-                >
-                  <div className="h-28 w-full rounded-xl bg-black/45 border border-white/10 mb-3 flex items-center justify-center relative overflow-hidden">
-                    <img
-                      src={proto.renderUrl}
-                      alt={proto.name}
-                      className="w-[88%] h-[88%] object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.85)] group-hover:scale-105 transition duration-300"
-                    />
-                    <span className="absolute top-2 right-2 p-1 rounded-full bg-black/75 border border-amber-400/40 text-amber-300">
-                      <Lock className="w-3 h-3" />
-                    </span>
-                  </div>
-                  <div>
-                    <div className="text-[10px] font-mono font-bold" style={{ color: proto.accentColor }}>
-                      {proto.asusEdition || `${proto.brand} ${proto.kind.toUpperCase()}`}
-                    </div>
-                    <div className="font-semibold text-xs text-white truncate mt-0.5">{proto.name}</div>
-                    <div className="text-[10px] text-slate-400 mt-0.5 truncate">{proto.dieName} • {proto.vramOrCache}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
-
-  // ===================== DESKTOP .EXE MODE: REAL BLENDER GLB 3D DISASSEMBLY LAB =====================
   return (
     <div className="space-y-5">
       <div className="glass-panel-glow rounded-3xl p-4 flex flex-wrap items-center justify-between gap-4">
@@ -243,41 +186,41 @@ export const HardwareLab3DView: React.FC<Props> = ({
             <div className="flex items-center gap-2">
               <h1 className="font-display font-bold text-xl text-white">{t(lang, 'lab3dTitle')}</h1>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
-                BLENDER GLB • DESKTOP PRO
+                {allModels.length} BLENDER 3D MODELS
               </span>
             </div>
             <p className="text-xs text-slate-400">
               {isRu
-                ? '1:1 модели из Blender 5.3: видеокарты ASUS (с пломбой на винте бэкплейта!), процессоры, матплата, ОЗУ, SSD, БП с OLED и корпус!'
-                : '1:1 Blender 5.3 models: ASUS GPUs (real backplate screw seal!), CPUs, Motherboard, RAM, NVMe SSD, OLED PSU & Panoramic Case!'}
+                ? 'Полная 3D-разборка прямо в браузере: современные ASUS и классические MSI / Sapphire / Blower видеокарты, процессоры, матплата, ОЗУ, SSD, БП и корпус!'
+                : 'Full browser 3D disassembly: modern ASUS & classic MSI / Sapphire / Blower GPUs, CPUs, Motherboard, RAM, NVMe SSD, OLED PSU & Panoramic Case!'}
             </p>
           </div>
         </div>
-
-        {hostSpecs && (
-          <div className="flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-black/50 border border-white/10 text-xs">
-            <Monitor className="w-4 h-4 text-emerald-400 shrink-0" />
-            <div>
-              <div className="text-[10px] font-mono text-emerald-300">
-                {hostSpecs.hostname} • {hostSpecs.totalRamGb} GB RAM ({hostSpecs.freeRamGb} GB Free)
-              </div>
-              <div className="text-[11px] text-slate-300 truncate max-w-[260px]">{hostSpecs.cpuModel}</div>
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="grid lg:grid-cols-12 gap-5 items-start">
-        {/* Left 3 Cols: Blender Model Selector with 2D Thumbnails */}
+        {/* Left 3 Cols: Searchable Blender Model Selector with 2D Thumbnails */}
         <div className="lg:col-span-3 glass-panel rounded-3xl p-3.5 space-y-3">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={isRu ? 'Поиск (1080 Ti, MSI, 5090, O11...)' : 'Search (1080 Ti, MSI, 5090, O11...)'}
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-black/50 border border-white/10 focus:border-emerald-400 focus:outline-none text-xs text-white placeholder-slate-500"
+            />
+          </div>
+
           <div className="grid grid-cols-2 gap-1">
             {(
               [
-                { id: 'ALL', label: `All (${PROTOTYPES_3D.length})` },
-                { id: 'NVIDIA', label: 'ASUS NVIDIA' },
-                { id: 'AMD-GPU', label: 'ASUS PRIME' },
+                { id: 'ALL', label: `All (${allModels.length})` },
+                { id: 'NVIDIA', label: 'NVIDIA GPUs' },
+                { id: 'AMD', label: 'AMD GPUs' },
+                { id: 'CLASSIC', label: isRu ? 'Классика / MSI' : 'Classic / MSI' },
                 { id: 'CPU', label: 'CPUs (5)' },
-                { id: 'BOARD', label: 'MB/RAM/SSD' },
+                { id: 'BOARD', label: 'MB / RAM / SSD' },
                 { id: 'POWER', label: 'PSU / Case' },
               ] as const
             ).map((cat) => (
@@ -288,14 +231,14 @@ export const HardwareLab3DView: React.FC<Props> = ({
                   filterCat === cat.id
                     ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'
                     : 'bg-black/35 text-slate-400 border border-white/10 hover:text-white'
-                }`}
+                } ${cat.id === 'ALL' ? 'col-span-2' : ''}`}
               >
                 {cat.label}
               </button>
             ))}
           </div>
 
-          <div className="space-y-1.5 max-h-[580px] overflow-y-auto pr-1">
+          <div className="space-y-1.5 max-h-[540px] overflow-y-auto pr-1">
             {filteredProtos.map((proto) => {
               const active = proto.id === activeProto.id;
               return (
@@ -309,11 +252,11 @@ export const HardwareLab3DView: React.FC<Props> = ({
                   }`}
                 >
                   <div className="w-14 h-10 rounded-lg bg-black/60 border border-white/10 flex items-center justify-center shrink-0">
-                    <img src={proto.renderUrl} alt={proto.name} className="w-[92%] h-[92%] object-contain" />
+                    <img src={proto.renderUrl} alt={proto.name} loading="lazy" className="w-[92%] h-[92%] object-contain" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[9px] font-mono font-bold" style={{ color: proto.accentColor }}>
-                      {proto.asusEdition || `${proto.brand} ${proto.kind.toUpperCase()}`}
+                    <div className="text-[9px] font-mono font-bold truncate" style={{ color: proto.accentColor }}>
+                      {proto.asusEdition || `${proto.brand} ${proto.kind.toUpperCase()}`} • {proto.year}
                     </div>
                     <div className="font-semibold text-xs text-white truncate">{proto.name}</div>
                     <div className="text-[10px] text-slate-400 truncate">{proto.dieName}</div>
@@ -331,29 +274,31 @@ export const HardwareLab3DView: React.FC<Props> = ({
               <div className="px-3.5 py-2 rounded-2xl bg-black/75 backdrop-blur-md border border-white/15 pointer-events-auto">
                 <div className="font-display font-bold text-sm text-white">{activeProto.name}</div>
                 <div className="text-[10px] font-mono text-emerald-300">
-                  {activeProto.dieName} • {activeProto.processNode} • {activeProto.dieSizeMm2} mm² • {activeProto.transistorsB}B Tr.
+                  {activeProto.dieName} • {activeProto.processNode} • {activeProto.vramOrCache}
                 </div>
               </div>
 
-              <div
-                className={`px-3 py-1.5 rounded-full backdrop-blur-md border text-xs font-mono font-bold flex items-center gap-1.5 ${
-                  layers.sealIntact
-                    ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-300'
-                    : 'bg-rose-950/90 border-rose-500/60 text-rose-300'
-                }`}
-              >
-                {layers.sealIntact ? (
-                  <>
-                    <ShieldCheck className="w-4 h-4" />
-                    {t(lang, 'sealIntact')}
-                  </>
-                ) : (
-                  <>
-                    <ShieldAlert className="w-4 h-4" />
-                    {t(lang, 'sealBroken')}
-                  </>
-                )}
-              </div>
+              {activeProto.kind !== 'ram' && activeProto.kind !== 'case' && (
+                <div
+                  className={`px-3 py-1.5 rounded-full backdrop-blur-md border text-xs font-mono font-bold flex items-center gap-1.5 ${
+                    layers.sealIntact
+                      ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-300'
+                      : 'bg-rose-950/90 border-rose-500/60 text-rose-300'
+                  }`}
+                >
+                  {layers.sealIntact ? (
+                    <>
+                      <ShieldCheck className="w-4 h-4" />
+                      {t(lang, 'sealIntact')}
+                    </>
+                  ) : (
+                    <>
+                      <ShieldAlert className="w-4 h-4" />
+                      {t(lang, 'sealBroken')}
+                    </>
+                  )}
+                </div>
+              )}
             </div>
 
             <BlenderModelViewport3D
@@ -487,7 +432,7 @@ export const HardwareLab3DView: React.FC<Props> = ({
             <div className="pt-3 border-t border-white/10 space-y-2">
               <div className="text-[11px] font-mono uppercase text-slate-400">
                 {activeProto.kind === 'gpu'
-                  ? (isRu ? 'Пломба на винте бэкплейта (1:1)' : 'Backplate Screw Seal (1:1)')
+                  ? (isRu ? 'Пломба на винте бэкплейта' : 'Backplate Screw Seal')
                   : (isRu ? 'Заводская пломба' : 'Factory Warranty Seal')}
               </div>
               <button
@@ -514,17 +459,23 @@ export const HardwareLab3DView: React.FC<Props> = ({
             {activeProto.kind === 'gpu' && (
               <div className="space-y-1.5">
                 <LayerToggleBtn
-                  label={activeProto.hasRearFan ? (isRu ? 'Кулеры (3 спереди + 1 сзади)' : 'Quad Cooling Fans (3+1)') : (isRu ? 'Вентиляторы (Кулеры)' : 'Cooling Fans')}
+                  label={
+                    activeProto.hasRearFan
+                      ? (isRu ? 'Кулеры (3 спереди + 1 сзади)' : 'Quad Cooling Fans (3+1)')
+                      : activeProto.fanCount === 1
+                      ? (isRu ? 'Радиальная турбина' : 'Radial Blower Turbine')
+                      : (isRu ? `Вентиляторы (${activeProto.fanCount || 2}×)` : `Cooling Fans (${activeProto.fanCount || 2}×)`)
+                  }
                   visible={layers.showFans}
                   onClick={() => setLayers((l) => ({ ...l, showFans: !l.showFans }))}
                 />
                 <LayerToggleBtn
-                  label={isRu ? 'Кожух (Sculpted Shroud)' : 'Sculpted ASUS Shroud'}
+                  label={isRu ? 'Кожух (Shroud)' : 'Sculpted Shroud Shell'}
                   visible={layers.showShroud}
                   onClick={() => setLayers((l) => ({ ...l, showShroud: !l.showShroud }))}
                 />
                 <LayerToggleBtn
-                  label={isRu ? 'Радиатор и изогнутые трубки' : 'Heatsink & S-Bent Pipes'}
+                  label={isRu ? 'Радиатор и медные трубки' : 'Heatsink & Heatpipes'}
                   visible={layers.showHeatsink}
                   onClick={() => setLayers((l) => ({ ...l, showHeatsink: !l.showHeatsink, sealIntact: false }))}
                 />
@@ -657,11 +608,11 @@ function createDynamicNameplateTexture(title: string, sub: string, accentHex: st
   ctx.fillRect(10, 6, 492, 6);
   ctx.fillRect(10, 116, 492, 6);
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 40px "Space Grotesk", "Segoe UI", sans-serif';
-  ctx.fillText(title, 22, 62);
+  ctx.font = 'bold 38px "Space Grotesk", "Segoe UI", sans-serif';
+  ctx.fillText(title, 22, 60);
   ctx.fillStyle = accentHex;
-  ctx.font = 'bold 26px "JetBrains Mono", monospace';
-  ctx.fillText(sub, 22, 100);
+  ctx.font = 'bold 25px "JetBrains Mono", monospace';
+  ctx.fillText(sub, 22, 98);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = false;
@@ -729,7 +680,6 @@ const BlenderModelViewport3D: React.FC<CanvasProps> = ({
     controls.minDistance = 2.4;
     controls.maxDistance = 14;
 
-    // 3-Point Studio Lighting matching our Blender render setup
     scene.add(new THREE.AmbientLight(0xe2e8f0, 1.1));
     const key = new THREE.DirectionalLight(0xffffff, 2.4);
     key.position.set(6, 9, 7);
@@ -745,7 +695,6 @@ const BlenderModelViewport3D: React.FC<CanvasProps> = ({
     grid.position.y = -2.2;
     scene.add(grid);
 
-    // Track Blender GLB named layer objects & base Y positions
     const layerMap: Record<string, { obj: THREE.Object3D; baseY: number }> = {};
     const fanRotors: { obj: THREE.Object3D; dir: number; baseY: number; isRear: boolean }[] = [];
     const standardMats: {
@@ -765,7 +714,6 @@ const BlenderModelViewport3D: React.FC<CanvasProps> = ({
         const model = gltf.scene;
         scene.add(model);
 
-        // Dynamic nameplate stamping for shared ASUS chassis (e.g., ROG Astral 5080 vs 5090!)
         const dynPlateTex =
           prototype.kind === 'gpu'
             ? createDynamicNameplateTexture(prototype.nameplateTitle, prototype.nameplateSub, prototype.accentColor)
@@ -809,8 +757,10 @@ const BlenderModelViewport3D: React.FC<CanvasProps> = ({
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
             for (const m of mats) {
               if (m instanceof THREE.MeshStandardMaterial) {
-                // Keep panoramic case tempered glass crystal-clear and glossy in WebGL!
-                if (m.name?.includes('Glass') || (prototype.kind === 'case' && n.startsWith('Layer_Shroud') && m.transparent)) {
+                if (
+                  m.name?.includes('Glass') ||
+                  (prototype.kind === 'case' && n.startsWith('Layer_Shroud') && m.transparent)
+                ) {
                   m.transparent = true;
                   m.opacity = 0.18;
                   m.roughness = 0.05;
@@ -861,7 +811,6 @@ const BlenderModelViewport3D: React.FC<CanvasProps> = ({
       const exp = s.explode;
       const radPerSec = (s.fanRpm / 60) * Math.PI * 0.45;
 
-      // Spin all Blender GLB fans around their true local axle (works for GPU, 4th rear Astral fan, PSU 135mm & Case 4x ARGB fans!)
       for (const f of fanRotors) {
         f.obj.visible = s.layers.showFans;
         f.obj.rotateY(radPerSec * dt * f.dir);

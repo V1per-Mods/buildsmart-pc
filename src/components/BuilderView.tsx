@@ -401,6 +401,13 @@ export const BuilderView: React.FC<Props> = ({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
+                    onClick={() => onJumpTo3d(gpu.prototype3dId || `gpu-3d-${gpu.id}`)}
+                    title={isRu ? 'Разобрать выбранную GPU в 3D' : 'Inspect Selected GPU in 3D'}
+                    className="text-[11px] px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/35 font-mono font-bold transition cursor-pointer"
+                  >
+                    3D
+                  </button>
+                  <button
                     onClick={() => setCustomModal('gpu')}
                     className="text-[11px] px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-semibold transition cursor-pointer flex items-center gap-1"
                   >

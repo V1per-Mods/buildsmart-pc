@@ -32,7 +32,7 @@ export const PROTOTYPES_3D: Prototype3D[] = [
     hotspots: [
       { id: 'hs-1', layer: 'fans', titleRu: 'Уникальная 4-вентиляторная система ROG Astral', titleEn: 'Signature Quad-Fan ROG Astral Cooling', descRu: 'Три передних Axial-tech кулера + четвёртый вентилятор на задней металлической пластине создают +20% статического давления.', descEn: 'Three front Axial-tech fans plus a 4th integrated rear backplate fan boost airflow pressure by 20%.' },
       { id: 'hs-2', layer: 'die', titleRu: 'Видеочип GB202 (92.2 млрд транзисторов) + 16× GDDR7', titleEn: 'GB202 Silicon Die (92.2B Tr.) + 16× GDDR7', descRu: 'Изогнутые медные теплотрубки, литая рама, 24+7 фаз VRM и MLCC-конденсаторы вокруг кристалла.', descEn: 'S-bent copper heatpipes, die-cast titanium frame, 24+7 phase VRM & surrounding MLCC caps.' },
-      { id: 'hs-3', layer: 'seal', titleRu: 'Заводская пломба на винте бэкплейта (1:1)', titleEn: '1:1 Backplate Retention-Screw Warranty Seal', descRu: 'Переверните карту, чтобы увидеть настоящую круглую пломбу ASUS прямо на одном из 4 пружинных винтов X-скобы прижима GPU!', descEn: 'Flip the GPU over to inspect the real circular ASUS tamper seal placed directly over one of the 4 rear retention X-bracket spring screws!' },
+      { id: 'hs-3', layer: 'seal', titleRu: 'Заводская пломба на винте бэкплейта', titleEn: 'Backplate Retention-Screw Warranty Seal', descRu: 'Переверните карту, чтобы увидеть настоящую круглую пломбу ASUS прямо на одном из 4 пружинных винтов X-скобы прижима GPU!', descEn: 'Flip the GPU over to inspect the real circular ASUS tamper seal placed directly over one of the 4 rear retention X-bracket spring screws!' },
     ],
   },
   {
@@ -467,8 +467,8 @@ export const PROTOTYPES_3D: Prototype3D[] = [
     name: 'ASUS ROG Crosshair X870E Hero (ATX)',
     nameplateTitle: 'ROG HERO',
     nameplateSub: 'X870E POLYMO II',
-    subtitleRu: '1:1 ATX плата AM5 • 18+2+2 VRM, медная трубка, 4× DDR5, PCIe 5.0 и съёмная броня M.2',
-    subtitleEn: '1:1 ATX AM5 Board • 18+2+2 VRM, Copper Bridge Pipe, 4× DDR5, PCIe 5.0 & Removable M.2 Armor',
+    subtitleRu: 'ATX плата AM5 • 18+2+2 VRM, медная трубка, 4× DDR5, PCIe 5.0 и съёмная броня M.2',
+    subtitleEn: 'ATX AM5 Board • 18+2+2 VRM, Copper Bridge Pipe, 4× DDR5, PCIe 5.0 & Removable M.2 Armor',
     architecture: 'AMD X870E Dual-Promontory',
     processNode: '8-Layer 2oz Copper PCB',
     dieName: 'Socket AM5 + X870E',
@@ -548,8 +548,8 @@ export const PROTOTYPES_3D: Prototype3D[] = [
     name: 'ASUS ROG Thor 1300W Platinum III (OLED)',
     nameplateTitle: '842 W',
     nameplateSub: 'ROG THOR 1300W III',
-    subtitleRu: 'БП ATX 3.1 с магнитным OLED-экраном мощности, кулером 135мм и 1:1 начинкой внутри!',
-    subtitleEn: 'ATX 3.1 PSU with Magnetic OLED Wattage Display, Spinning 135mm Fan & 1:1 GaN Internals!',
+    subtitleRu: 'БП ATX 3.1 с магнитным OLED-экраном мощности, кулером 135мм и детальной начинкой внутри!',
+    subtitleEn: 'ATX 3.1 PSU with Magnetic OLED Wattage Display, Spinning 135mm Fan & Detailed GaN Internals!',
     architecture: '80+ Platinum ATX 3.1 GaN',
     processNode: 'GaN MOSFET + 105°C JP Caps',
     dieName: 'Twin 450V Bulk + Toroids',
@@ -564,7 +564,7 @@ export const PROTOTYPES_3D: Prototype3D[] = [
     warrantySealText: 'ASUS PSU SCREW • SEAL',
     hotspots: [
       { id: 'hs-1', layer: 'shroud', titleRu: 'Магнитный OLED-дисплей мощности + 135мм кулер', titleEn: 'Magnetic Side OLED Wattage Screen + 135mm Fan', descRu: 'Вращайте вентилятор ползунком RPM и снимите крышку с пломбой, чтобы заглянуть внутрь блока питания!', descEn: 'Spin the 135mm Axial-tech fan with the RPM slider and lift the cover to expose the internals!' },
-      { id: 'hs-2', layer: 'pcb', titleRu: 'Начинка 1:1: 450V конденсаторы, трансформатор, дроссели', titleEn: '1:1 Internals: Twin 450V Bulk Caps, Transformer & Copper Coils', descRu: 'Два японских конденсатора 450V, жёлтый силовой трансформатор, медные тороидальные катушки и GaN-радиаторы.', descEn: 'Twin Japanese 450V bulk capacitors, main switching transformer, copper toroidal coils & GaN heatsinks.' },
+      { id: 'hs-2', layer: 'pcb', titleRu: 'Внутренности: 450V конденсаторы, трансформатор, дроссели', titleEn: 'Internals: Twin 450V Bulk Caps, Transformer & Copper Coils', descRu: 'Два японских конденсатора 450V, жёлтый силовой трансформатор, медные тороидальные катушки и GaN-радиаторы.', descEn: 'Twin Japanese 450V bulk capacitors, main switching transformer, copper toroidal coils & GaN heatsinks.' },
     ],
   },
   {

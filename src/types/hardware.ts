@@ -43,7 +43,12 @@ export type AsusEdition =
   | 'TUF Gaming'
   | 'TUF Compact'
   | 'ASUS PRIME'
-  | 'ASUS PRIME Compact';
+  | 'ASUS PRIME Compact'
+  | 'MSI Gaming X'
+  | 'MSI Gaming Trio'
+  | 'MSI Armor 2X'
+  | 'Reference Blower'
+  | 'Sapphire NITRO+';
 
 export interface Gpu {
   id: string;
@@ -236,7 +241,7 @@ export interface GameTitle {
 export interface Prototype3D {
   id: string;
   kind: 'gpu' | 'cpu' | 'mobo' | 'ram' | 'ssd' | 'psu' | 'case';
-  brand: 'NVIDIA' | 'AMD' | 'Intel' | 'ASUS' | 'G.Skill' | 'Samsung' | 'Lian Li';
+  brand: 'NVIDIA' | 'AMD' | 'Intel' | 'ASUS' | 'MSI' | 'Sapphire' | 'G.Skill' | 'Samsung' | 'Lian Li';
   asusEdition?: AsusEdition;
   modelUrl: string;
   renderUrl: string;
@@ -267,28 +272,4 @@ export interface Prototype3D {
     descRu: string;
     descEn: string;
   }[];
-}
-
-export interface DesktopBridge {
-  isDesktop: boolean;
-  version: string;
-  edition: string;
-  getHostSpecs: () => Promise<{
-    hostname: string;
-    platform: string;
-    cpuModel: string;
-    cpuCores: number;
-    totalRamGb: number;
-    freeRamGb: number;
-    uptimeHours: number;
-    appVersion: string;
-  }>;
-  openExternal: (url: string) => Promise<void>;
-  windowControl?: (action: 'minimize' | 'maximize' | 'close') => Promise<void>;
-}
-
-declare global {
-  interface Window {
-    buildSmartDesktop?: DesktopBridge;
-  }
 }

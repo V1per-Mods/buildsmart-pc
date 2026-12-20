@@ -13,11 +13,11 @@ export interface CurrencyMeta {
 }
 
 export const CURRENCIES: Record<CurrencyCode, CurrencyMeta> = {
-  USD: { code: 'USD', symbol: '$', rateFromUsd: 1.0, label: '$ USD (NBU)', prefix: true },
-  UAH: { code: 'UAH', symbol: '₴', rateFromUsd: NBU_USD_TO_UAH, label: '₴ UAH (НБУ)', prefix: false },
-  EUR: { code: 'EUR', symbol: '€', rateFromUsd: +(NBU_USD_TO_UAH / 48.45).toFixed(4), label: '€ EUR (NBU)', prefix: true },
-  GBP: { code: 'GBP', symbol: '£', rateFromUsd: +(NBU_USD_TO_UAH / 57.10).toFixed(4), label: '£ GBP (NBU)', prefix: true },
-  PLN: { code: 'PLN', symbol: 'zł', rateFromUsd: +(NBU_USD_TO_UAH / 11.20).toFixed(4), label: 'zł PLN (NBU)', prefix: false },
+  USD: { code: 'USD', symbol: '$', rateFromUsd: 1.0, label: '$ USD', prefix: true },
+  UAH: { code: 'UAH', symbol: '₴', rateFromUsd: NBU_USD_TO_UAH, label: '₴ UAH', prefix: false },
+  EUR: { code: 'EUR', symbol: '€', rateFromUsd: +(NBU_USD_TO_UAH / 48.45).toFixed(4), label: '€ EUR', prefix: true },
+  GBP: { code: 'GBP', symbol: '£', rateFromUsd: +(NBU_USD_TO_UAH / 57.10).toFixed(4), label: '£ GBP', prefix: true },
+  PLN: { code: 'PLN', symbol: 'zł', rateFromUsd: +(NBU_USD_TO_UAH / 11.20).toFixed(4), label: 'zł PLN', prefix: false },
 };
 
 export function uahToUsdNbu(uah: number): number {

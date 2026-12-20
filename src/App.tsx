@@ -5,18 +5,12 @@ import {
   Bot,
   Box,
   Cpu,
-  Download,
   Gamepad2,
   Globe,
   Home,
-  Lock,
-  Minus,
-  MonitorCheck,
   Scale,
   Sliders,
-  Square,
   Trophy,
-  X,
 } from 'lucide-react';
 import { XboxDynamicBg } from './components/XboxDynamicBg';
 import { XboxGuideDrawer } from './components/XboxGuideDrawer';
@@ -27,17 +21,14 @@ import { CompareView } from './components/CompareView';
 import { HardwareLab3DView } from './components/HardwareLab3DView';
 import { GarageView, SmartAdvisorView } from './components/AdvisorAndGarageView';
 import { StoreModal } from './components/StoreModal';
-import { MirrorDownloadModal } from './components/MirrorDownloadModal';
 import { Cpu as CpuType, CurrencyCode, Gpu as GpuType, PcBuild, UserPreferences } from './types/hardware';
 import { CURRENCIES } from './data/currencies';
 import { t } from './data/i18n';
 import {
   DEFAULT_PREFS,
-  DESKTOP_MIRRORS,
   analyzeBuild,
   autoMatchBuild,
   decodeBuildFromHash,
-  detectDesktopMode,
   encodeBuildToHash,
   getCpuById,
   getGpuById,
@@ -47,8 +38,6 @@ const STORAGE_BUILDS_KEY = 'buildsmart_saved_builds_2026_v2';
 const STORAGE_PREFS_KEY = 'buildsmart_xbox_prefs_2026_v2';
 
 export function App() {
-  const desktopInfo = useMemo(() => detectDesktopMode(), []);
-  const isDesktop = desktopInfo.isDesktop;
 
   const [prefs, setPrefs] = useState<UserPreferences>(() => {
     try {
@@ -88,7 +77,6 @@ export function App() {
     }
   });
 
-  const [mirrorModalOpen, setMirrorModalOpen] = useState(false);
   const [storeModal, setStoreModal] = useState<{
     open: boolean;
     partName: string;
@@ -142,7 +130,6 @@ export function App() {
         setGuideOpen((v) => !v);
       } else if (e.key === 'Escape') {
         setGuideOpen(false);
-        setMirrorModalOpen(false);
         setStoreModal((s) => ({ ...s, open: false }));
       }
     };
@@ -153,25 +140,6 @@ export function App() {
   const showToast = (title: string, subtitle: string) => {
     setXboxToast({ title, subtitle });
     setTimeout(() => setXboxToast(null), 3800);
-  };
-
-  // Download Zero-Install Standalone Portable .EXE (100% Browser-Independent!)
-  const triggerDirectInstall = () => {
-    const a = document.createElement('a');
-    a.href = DESKTOP_MIRRORS.directInstallerUrl;
-    a.download = DESKTOP_MIRRORS.directInstallerName;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-
-    showToast(
-      prefs.lang === 'ru' ? 'Portable .EXE загружается!' : 'Portable .EXE Downloading!',
-      prefs.lang === 'ru'
-        ? `${DESKTOP_MIRRORS.directInstallerName} — без установки и без браузера!`
-        : `${DESKTOP_MIRRORS.directInstallerName} — zero install, 100% standalone!`
-    );
   };
 
   const activeCpu = useMemo(() => getCpuById(build.cpuId, customCpus), [build.cpuId, customCpus]);
@@ -221,7 +189,7 @@ export function App() {
     { id: 'builder', label: t(prefs.lang, 'navBuilder'), icon: Cpu },
     { id: 'fps', label: t(prefs.lang, 'navFps'), icon: Gamepad2 },
     { id: 'compare', label: t(prefs.lang, 'navCompare'), icon: Scale },
-    { id: 'lab3d', label: t(prefs.lang, 'nav3d'), icon: Box, badge: isDesktop ? 'PRO' : 'EXE' },
+    { id: 'lab3d', label: t(prefs.lang, 'nav3d'), icon: Box, badge: '3D' },
     { id: 'advisor', label: t(prefs.lang, 'navAdvisor'), icon: Bot },
     {
       id: 'garage',
@@ -240,43 +208,7 @@ export function App() {
         floatIntensity={prefs.floatIntensity}
       />
 
-      {/* Native Frameless Desktop Titlebar (Standalone Electron App Mode) */}
-      {window.buildSmartDesktop?.windowControl && (
-        <div
-          className="h-8 px-4 bg-black/80 border-b border-white/10 flex items-center justify-between text-[11px] font-mono text-slate-400 select-none z-50"
-          style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
-        >
-          <span className="flex items-center gap-2 text-emerald-300 font-semibold">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            BuildSmart Desktop Pro v3.0 • Standalone Native App (Blender 3D Unlocked)
-          </span>
-          <div className="flex items-center gap-1" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-            <button
-              onClick={() => window.buildSmartDesktop?.windowControl?.('minimize')}
-              className="p-1.5 rounded hover:bg-white/15 text-slate-300 cursor-pointer"
-              title="Minimize"
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => window.buildSmartDesktop?.windowControl?.('maximize')}
-              className="p-1.5 rounded hover:bg-white/15 text-slate-300 cursor-pointer"
-              title="Maximize"
-            >
-              <Square className="w-3 h-3" />
-            </button>
-            <button
-              onClick={() => window.buildSmartDesktop?.windowControl?.('close')}
-              className="p-1.5 rounded hover:bg-rose-500/80 text-slate-300 hover:text-white cursor-pointer"
-              title="Close"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ==================== XBOX TOP STATUS BAR (1-to-1 Console Header) ==================== */}
+      {/* ==================== XBOX TOP STATUS BAR ==================== */}
       <header className="sticky top-0 z-40 px-4 sm:px-6 pt-3 pb-2">
         <div className="max-w-[1480px] mx-auto flex items-center justify-between gap-3">
           {/* LEFT: Xbox Profile Sphere + Gamertag + Build Power Score (Opens Xbox Guide!) */}
@@ -311,7 +243,7 @@ export function App() {
                 </span>
                 <span>{liveAnalysis.powerGamerscore.toLocaleString()}</span>
                 <span className="text-slate-500">•</span>
-                <span className="text-emerald-400">{isDesktop ? 'Desktop Pro' : 'Guide [G]'}</span>
+                <span className="text-emerald-400">Guide [G]</span>
               </div>
             </div>
           </motion.button>
@@ -396,28 +328,20 @@ export function App() {
               <span className="text-white font-semibold hidden 2xl:inline">{clockText}</span>
             </div>
 
-            {isDesktop ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-semibold whitespace-nowrap">
-                <MonitorCheck className="w-4 h-4 shrink-0" />
-                <span className="hidden 2xl:inline">{t(prefs.lang, 'desktopActive')}</span>
-                <span className="2xl:hidden">Pro</span>
-              </span>
-            ) : (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={triggerDirectInstall}
-                className="px-3.5 py-2 rounded-full font-display font-bold text-xs text-black flex items-center gap-1.5 whitespace-nowrap shadow-lg transition cursor-pointer"
-                style={{
-                  backgroundColor: prefs.accentHex,
-                  boxShadow: `0 0 24px -4px ${prefs.accentHex}`,
-                }}
-              >
-                <Download className="w-4 h-4 shrink-0" />
-                <span className="hidden 2xl:inline">{t(prefs.lang, 'downloadExe')}</span>
-                <span className="2xl:hidden">.EXE</span>
-              </motion.button>
-            )}
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.96 }}
+              onClick={() => setActiveTab('lab3d')}
+              className="px-3.5 py-2 rounded-full font-display font-bold text-xs text-black flex items-center gap-1.5 whitespace-nowrap shadow-lg transition cursor-pointer"
+              style={{
+                backgroundColor: prefs.accentHex,
+                boxShadow: `0 0 24px -4px ${prefs.accentHex}`,
+              }}
+            >
+              <Box className="w-4 h-4 shrink-0" />
+              <span className="hidden 2xl:inline">{t(prefs.lang, 'nav3d')}</span>
+              <span className="2xl:hidden">3D</span>
+            </motion.button>
           </div>
         </div>
 
@@ -438,7 +362,6 @@ export function App() {
               >
                 <Icon className="w-3.5 h-3.5" />
                 {item.label}
-                {item.id === 'lab3d' && !isDesktop && <Lock className="w-3 h-3" />}
               </button>
             );
           })}
@@ -466,12 +389,10 @@ export function App() {
               <XboxHomeView
                 build={build}
                 prefs={prefs}
-                isDesktop={isDesktop}
                 onNavigate={setActiveTab}
                 onApplyPreset={(cpuId, gpuId, name) =>
                   setBuild(autoMatchBuild(cpuId, gpuId, name, customCpus, customGpus))
                 }
-                onDirectInstall={triggerDirectInstall}
                 onOpenGuide={() => setGuideOpen(true)}
                 onSpotAccentChange={setSpotAccent}
               />
@@ -530,11 +451,8 @@ export function App() {
             {activeTab === 'lab3d' && (
               <HardwareLab3DView
                 lang={prefs.lang}
-                isDesktop={isDesktop}
                 initialProtoId={labProtoId}
-                initialHostSpecs={desktopInfo.hostSpecs}
-                onOpenMirrorModal={() => setMirrorModalOpen(true)}
-                onDirectInstall={triggerDirectInstall}
+                customGpus={customGpus}
               />
             )}
 
@@ -591,16 +509,10 @@ export function App() {
         onClose={() => setGuideOpen(false)}
         prefs={prefs}
         setPrefs={setPrefs}
-        onDirectInstall={triggerDirectInstall}
-        onOpenMirrorModal={() => {
-          setGuideOpen(false);
-          setMirrorModalOpen(true);
-        }}
-        isDesktop={isDesktop}
         gamerscore={liveAnalysis.powerGamerscore}
       />
 
-      {/* Store Prices & Direct Install Modals */}
+      {/* Store Prices Modal */}
       <StoreModal
         open={storeModal.open}
         onClose={() => setStoreModal((s) => ({ ...s, open: false }))}
@@ -609,14 +521,6 @@ export function App() {
         isLegacyOrXeon={storeModal.isLegacy}
         currency={prefs.currency}
         lang={prefs.lang}
-      />
-
-      <MirrorDownloadModal
-        open={mirrorModalOpen}
-        onClose={() => setMirrorModalOpen(false)}
-        lang={prefs.lang}
-        isDesktop={isDesktop}
-        onTriggerDirectInstall={triggerDirectInstall}
       />
     </div>
   );

@@ -7,9 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
-  Download,
   Gamepad2,
-  Lock,
   Play,
   Scale,
   Sliders,
@@ -20,7 +18,7 @@ import { BUILD_PRESETS } from '../data/parts';
 import { GAMES, calculateGameFps } from '../data/games';
 import { GPUS } from '../data/gpus';
 import { CPUS } from '../data/cpus';
-import { NBU_USD_TO_UAH, formatPrice, resolvePartPriceUsd } from '../data/currencies';
+import { formatPrice, resolvePartPriceUsd } from '../data/currencies';
 import { getCpuVisual, getGpuVisual } from '../utils/hardwareVisuals';
 import { PcBuild, UserPreferences } from '../types/hardware';
 import { analyzeBuild, autoMatchBuild } from '../utils/autoMatch';
@@ -31,10 +29,8 @@ export type XboxTabId = 'home' | 'builder' | 'fps' | 'compare' | 'lab3d' | 'advi
 interface Props {
   build: PcBuild;
   prefs: UserPreferences;
-  isDesktop: boolean;
   onNavigate: (tab: XboxTabId) => void;
   onApplyPreset: (cpuId: string, gpuId: string, name: string) => void;
-  onDirectInstall: () => void;
   onOpenGuide: () => void;
   onSpotAccentChange: (hex: string) => void;
 }
@@ -56,10 +52,8 @@ interface HomeTile {
 export const XboxHomeView: React.FC<Props> = ({
   build,
   prefs,
-  isDesktop,
   onNavigate,
   onApplyPreset,
-  onDirectInstall,
   onOpenGuide,
   onSpotAccentChange,
 }) => {
@@ -91,12 +85,14 @@ export const XboxHomeView: React.FC<Props> = ({
       {
         id: 'tile-3d',
         title: isRu ? '3D Разборка (Blender)' : '3D Hardware Lab',
-        subtitle: isRu ? 'ROG Astral, Strix, TUF, PRIME & CPU' : 'ROG Astral, Strix, TUF, PRIME & CPUs',
-        tag: isDesktop ? 'DESKTOP PRO' : 'DESKTOP .EXE',
-        accent: isDesktop ? '#22C55E' : '#F59E0B',
+        subtitle: isRu
+          ? 'Все 85+ GPU (ASUS, MSI, Sapphire), CPU, MB, RAM, SSD, БП и корпус'
+          : 'All 85+ GPUs (ASUS, MSI, Sapphire), CPUs, MB, RAM, SSD, PSU & Case',
+        tag: isRu ? '3D ДОСТУПНО НА САЙТЕ' : 'LIVE WEB 3D',
+        accent: '#22C55E',
         renderUrl: './renders/gpu_rog_astral.png',
-        badge: isDesktop ? 'PRO' : 'EXE',
-        icon: isDesktop ? Box : Lock,
+        badge: '3D',
+        icon: Box,
         onActivate: () => onNavigate('lab3d'),
       },
       {
@@ -114,33 +110,20 @@ export const XboxHomeView: React.FC<Props> = ({
         subtitle: isRu ? 'GPU/CPU + 2D рендеры и бенчмарки' : 'GPU/CPU + 2D Renders & Benchmarks',
         tag: 'TIER LIST',
         accent: '#A855F7',
-        renderUrl: './renders/gpu_rog_strix.png',
+        renderUrl: './renders/gpu_msi_gaming_x.png',
         icon: Scale,
         onActivate: () => onNavigate('compare'),
       },
       {
         id: 'tile-advisor',
         title: isRu ? 'AI Подбор' : 'AI Advisor',
-        subtitle: isRu ? 'Лучшая сборка по ценам Rozetka' : 'Best Rig by Rozetka Prices',
+        subtitle: isRu ? 'Оптимальная сборка под любой бюджет' : 'Best Rig for Any Budget',
         tag: 'SMART AI',
         accent: '#38BDF8',
         icon: Bot,
         onActivate: () => onNavigate('advisor'),
       },
     ];
-
-    if (!isDesktop) {
-      coreTiles.push({
-        id: 'tile-install',
-        title: isRu ? 'ПК-приложение .EXE' : 'Desktop App .EXE',
-        subtitle: isRu ? 'Нативная Windows-версия + 3D' : 'Standalone Windows App + 3D',
-        tag: isRu ? 'УСТАНОВКА' : 'INSTALL',
-        accent: '#10B981',
-        badge: '.EXE',
-        icon: Download,
-        onActivate: onDirectInstall,
-      });
-    }
 
     const presetTiles: HomeTile[] = BUILD_PRESETS.map((p) => {
       const pGpu = GPUS.find((g) => g.id === p.gpuId) || GPUS[0];
@@ -162,7 +145,7 @@ export const XboxHomeView: React.FC<Props> = ({
     });
 
     return [...coreTiles, ...presetTiles];
-  }, [build, cpu, gpu, gpuVis, analysis, prefs, cs2Fps, isDesktop, isRu]);
+  }, [build, cpu, gpu, gpuVis, analysis, prefs, cs2Fps, isRu]);
 
   const [focusedIdx, setFocusedIdx] = useState(0);
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -193,17 +176,17 @@ export const XboxHomeView: React.FC<Props> = ({
     carouselRef.current?.scrollBy({ left: dir * 340, behavior: 'smooth' });
   };
 
-  // Real Rozetka December 2026 Market Pulse with Blender 2D Renders!
+  // Market Pulse Showcase with Blender 2D Renders
   const marketPulse = useMemo(() => {
     const rtx5090 = GPUS.find((g) => g.id === 'rtx-5090')!;
-    const rtx5080 = GPUS.find((g) => g.id === 'rtx-5080')!;
+    const rtx5070ti = GPUS.find((g) => g.id === 'rtx-5070-ti')!;
     const rx9070xt = GPUS.find((g) => g.id === 'rx-9070-xt')!;
+    const gtx1080ti = GPUS.find((g) => g.id === 'gtx-1080-ti')!;
     const r9850 = CPUS.find((c) => c.id === 'r7-9850x3d')!;
-    const xeon = CPUS.find((c) => c.id === 'xeon-e5-2680v4')!;
     return [
       {
         label: 'ROG Astral RTX 5090',
-        sub: '309,999 ₴ Rozetka',
+        sub: '32GB GDDR7 • Quad-Fan',
         price: resolvePartPriceUsd(rtx5090, prefs),
         render: getGpuVisual(rtx5090).renderUrl,
         color: '#14F1D9',
@@ -213,19 +196,19 @@ export const XboxHomeView: React.FC<Props> = ({
         },
       },
       {
-        label: 'ROG Astral RTX 5080',
-        sub: '154,999 ₴ Rozetka',
-        price: resolvePartPriceUsd(rtx5080, prefs),
-        render: getGpuVisual(rtx5080).renderUrl,
-        color: '#22C55E',
+        label: 'ROG Strix RTX 5070 Ti',
+        sub: '16GB GDDR7 • OC Edition',
+        price: resolvePartPriceUsd(rtx5070ti, prefs),
+        render: getGpuVisual(rtx5070ti).renderUrl,
+        color: '#F43F5E',
         action: () => {
-          onApplyPreset('r7-9800x3d', 'rtx-5080', 'ROG Astral 5080 Rig');
+          onApplyPreset('r7-9800x3d', 'rtx-5070-ti', 'ROG Strix 5070 Ti Rig');
           onNavigate('builder');
         },
       },
       {
         label: 'ASUS PRIME RX 9070 XT',
-        sub: '66,999 ₴ Rozetka',
+        sub: '16GB GDDR6 • RDNA 4',
         price: resolvePartPriceUsd(rx9070xt, prefs),
         render: getGpuVisual(rx9070xt).renderUrl,
         color: '#EF4444',
@@ -235,24 +218,24 @@ export const XboxHomeView: React.FC<Props> = ({
         },
       },
       {
+        label: 'MSI Gaming X GTX 1080 Ti',
+        sub: '11GB GDDR5X • Twin Frozr VI',
+        price: resolvePartPriceUsd(gtx1080ti, prefs),
+        render: getGpuVisual(gtx1080ti).renderUrl,
+        color: '#E11D48',
+        action: () => {
+          onApplyPreset('xeon-e5-2680v4', 'gtx-1080-ti', 'Classic MSI 1080 Ti Legend');
+          onNavigate('builder');
+        },
+      },
+      {
         label: 'Ryzen 7 9850X3D',
-        sub: '33,999 ₴ Rozetka',
+        sub: '8C/16T • 96MB 3D V-Cache',
         price: resolvePartPriceUsd(r9850, prefs),
         render: getCpuVisual(r9850).renderUrl,
         color: '#F97316',
         action: () => {
           onApplyPreset('r7-9850x3d', build.gpuId, '9850X3D Gaming Rig');
-          onNavigate('builder');
-        },
-      },
-      {
-        label: 'Xeon E5-2680 v4 (14C)',
-        sub: '1,150 ₴ Prom / UA',
-        price: resolvePartPriceUsd(xeon, prefs),
-        render: getCpuVisual(xeon).renderUrl,
-        color: '#F59E0B',
-        action: () => {
-          onApplyPreset('xeon-e5-2680v4', 'rx-580-8', 'Xeon X99 Anti-Crisis');
           onNavigate('builder');
         },
       },
@@ -281,7 +264,7 @@ export const XboxHomeView: React.FC<Props> = ({
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: activeTile.accent }} />
             <span>{activeTile.tag}</span>
             <span className="text-slate-500">•</span>
-            <span className="text-emerald-400">Rozetka Dec 2026 • NBU {NBU_USD_TO_UAH} ₴/$</span>
+            <span className="text-emerald-400">December 2026 Catalog • 85+ GPUs</span>
           </div>
 
           <h1 className="font-display font-extrabold text-3xl sm:text-5xl text-white tracking-tight leading-[1.06]">
@@ -327,7 +310,7 @@ export const XboxHomeView: React.FC<Props> = ({
 
           <div className="p-4 rounded-2xl bg-black/45 border border-white/10 min-w-[175px]">
             <div className="text-[10px] font-mono uppercase text-slate-400">
-              {isRu ? 'Сборка (Rozetka)' : 'Active Rig (Rozetka)'}
+              {isRu ? 'Активная сборка' : 'Active Rig Total'}
             </div>
             <div className="font-mono font-extrabold text-2xl text-emerald-300 mt-1">
               <AnimatedNumber
@@ -442,7 +425,7 @@ export const XboxHomeView: React.FC<Props> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-slate-400">
             <TrendingUp className="w-4 h-4 text-emerald-400" />
-            {isRu ? 'Цены Rozetka (Декабрь 2026 • Конвертация НБУ)' : 'Rozetka Live Prices (Dec 2026 • NBU Rate)'}
+            {isRu ? 'Актуальные модели • Декабрь 2026' : 'Featured Hardware • Dec 2026'}
           </div>
           <span className="text-[11px] font-mono text-slate-400">
             DDR5 32GB: {formatPrice(663, prefs.currency)} • 2TB NVMe: {formatPrice(531, prefs.currency)}

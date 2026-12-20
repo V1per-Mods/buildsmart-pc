@@ -28,11 +28,7 @@ export const StoreModal: React.FC<Props> = ({
   const bestPrice = offers[0]?.priceUsd ?? basePriceUsd;
 
   const openUrl = (url: string) => {
-    if (window.buildSmartDesktop?.openExternal) {
-      window.buildSmartDesktop.openExternal(url);
-    } else {
-      window.open(url, '_blank', 'noopener,noreferrer');
-    }
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
