@@ -1,7 +1,7 @@
 {
   "name": "buildsmart",
-  "version": "3.0.0",
-  "description": "BuildSmart — Xbox-Style PC Builder, Rozetka Dec 2026 NBU Prices & Blender 3D Hardware Lab",
+  "version": "4.0.0",
+  "description": "BuildSmart — Standalone Portable PC Builder, Rozetka Dec 2026 NBU Prices & 1:1 Blender 3D Hardware Lab",
   "main": "electron/main.cjs",
   "homepage": "./",
   "scripts": {
@@ -51,7 +51,7 @@
           ]
         }
       ],
-      "artifactName": "BuildSmart-Desktop-2026-Setup.exe"
+      "artifactName": "BuildSmart-Portable-2026.exe"
     }
   }
 }

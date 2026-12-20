@@ -20,16 +20,16 @@ export const DEFAULT_PREFS: UserPreferences = {
   customPricesUsd: {},
 };
 
-// Direct 1-Click Installer served straight from Vercel (`public/downloads/BuildSmart-Setup-2026.exe`)!
+// Standalone Zero-Install Portable Windows .EXE (100% Browser-Independent Electron App with all 15 Blender GLB models offline!)
 export const DESKTOP_MIRRORS = {
-  version: '2.7.0',
-  releaseDate: '2026-12-19',
-  directInstallerName: 'BuildSmart-Setup-2026.exe',
-  directInstallerUrl: './downloads/BuildSmart-Setup-2026.exe',
-  directInstallerSizeKb: 13,
-  offlinePortableName: 'BuildSmart-Desktop-2026-Setup.exe',
+  version: '4.0.0',
+  releaseDate: '2026-12-20',
+  directInstallerName: 'BuildSmart-Portable-2026.exe',
+  directInstallerUrl: 'https://github.com/V1per-Mods/buildsmart-pc/releases/latest/download/BuildSmart-Portable-2026.exe',
+  directInstallerSizeKb: 92000,
+  offlinePortableName: 'BuildSmart-Portable-2026.exe',
   offlinePortableUrl: 'https://github.com/V1per-Mods/buildsmart-pc/releases/latest',
-  offlinePortableSizeMb: 84,
+  offlinePortableSizeMb: 92,
 };
 
 export function getCpuById(id: string, customCpus: Cpu[] = []): Cpu {

@@ -32,6 +32,7 @@ import { analyzeBuild, autoMatchBuild } from '../utils/autoMatch';
 import { t } from '../data/i18n';
 import { AnimatedNumber } from './AnimatedNumber';
 import { HardwareThumb } from './HardwareThumb';
+import { ComponentVisualKind } from '../utils/hardwareVisuals';
 
 interface Props {
   build: PcBuild;
@@ -675,6 +676,8 @@ export const BuilderView: React.FC<Props> = ({
             <div className="grid sm:grid-cols-2 gap-3">
               <PartSlotCard
                 icon={<Layers className="w-4 h-4 text-cyan-400" />}
+                visualKind="mobo"
+                onInspect3d={() => onJumpTo3d('mobo-rog-x870e')}
                 label={t(lang, 'moboLabel')}
                 name={motherboard.name}
                 meta={`${motherboard.socket} • ${motherboard.chipset} • VRM ${motherboard.vrmPhases}`}
@@ -709,6 +712,8 @@ export const BuilderView: React.FC<Props> = ({
 
               <PartSlotCard
                 icon={<MemoryStick className="w-4 h-4 text-violet-400" />}
+                visualKind="ram"
+                onInspect3d={() => onJumpTo3d('ram-trident-z5')}
                 label={t(lang, 'ramLabel')}
                 name={ram.name}
                 meta={`${ram.memoryType} • ${ram.capacityGb}GB • ${ram.speedMhz}MHz ${ram.latency}`}
@@ -743,6 +748,8 @@ export const BuilderView: React.FC<Props> = ({
 
               <PartSlotCard
                 icon={<Zap className="w-4 h-4 text-amber-400" />}
+                visualKind="psu"
+                onInspect3d={() => onJumpTo3d('psu-rog-thor-1300')}
                 label={t(lang, 'psuLabel')}
                 name={psu.name}
                 meta={`${psu.wattage}W • ${psu.efficiency} • ${psu.atx31 ? 'ATX 3.1' : 'ATX'}`}
@@ -811,6 +818,8 @@ export const BuilderView: React.FC<Props> = ({
 
               <PartSlotCard
                 icon={<HardDrive className="w-4 h-4 text-emerald-400" />}
+                visualKind="ssd"
+                onInspect3d={() => onJumpTo3d('ssd-samsung-990pro')}
                 label={`${t(lang, 'ssdLabel')} (${ssdCount}×)`}
                 name={ssd.name}
                 meta={`${ssd.interfaceType} • ${ssd.readMBs} MB/s • Total ${(ssd.capacityGb * ssdCount / 1000).toFixed(1)} TB`}
@@ -862,6 +871,8 @@ export const BuilderView: React.FC<Props> = ({
 
               <PartSlotCard
                 icon={<Box className="w-4 h-4 text-pink-400" />}
+                visualKind="case"
+                onInspect3d={() => onJumpTo3d('case-o11-vision')}
                 label={t(lang, 'caseLabel')}
                 name={pcCase.name}
                 meta={`${pcCase.formFactor} • ${pcCase.airflow}`}
@@ -1164,6 +1175,8 @@ export const BuilderView: React.FC<Props> = ({
 
 interface PartSlotProps {
   icon: React.ReactNode;
+  visualKind?: ComponentVisualKind;
+  onInspect3d?: () => void;
   label: string;
   name: string;
   meta: string;
@@ -1185,6 +1198,8 @@ interface PartSlotProps {
 
 const PartSlotCard: React.FC<PartSlotProps> = ({
   icon,
+  visualKind,
+  onInspect3d,
   label,
   name,
   meta,
@@ -1204,16 +1219,19 @@ const PartSlotCard: React.FC<PartSlotProps> = ({
   children,
 }) => (
   <div className="p-3.5 rounded-2xl bg-black/35 border border-white/10 hover:border-white/25 transition flex flex-col justify-between">
-    <div>
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-          {icon}
-          {label}
-        </span>
-        {extraControls}
+    <div className="flex items-start gap-3">
+      {visualKind && <HardwareThumb componentKind={visualKind} size="sm" showTag={false} />}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+            {icon}
+            {label}
+          </span>
+          {extraControls}
+        </div>
+        <div className="font-semibold text-xs text-white leading-snug">{name}</div>
+        <div className="text-[10px] text-slate-400 mt-1">{meta}</div>
       </div>
-      <div className="font-semibold text-xs text-white leading-snug">{name}</div>
-      <div className="text-[10px] text-slate-400 mt-1">{meta}</div>
     </div>
 
     {isEditing && children}
@@ -1252,6 +1270,15 @@ const PartSlotCard: React.FC<PartSlotProps> = ({
       )}
 
       <div className="flex items-center gap-1.5">
+        {onInspect3d && (
+          <button
+            onClick={onInspect3d}
+            title={lang === 'ru' ? 'Разобрать 3D модель' : 'Inspect 3D Model'}
+            className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/35 transition cursor-pointer"
+          >
+            3D
+          </button>
+        )}
         <button
           onClick={onToggleEdit}
           className="px-2.5 py-1 rounded-lg text-[10px] font-medium bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"

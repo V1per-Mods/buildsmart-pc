@@ -12,7 +12,7 @@ function createWindow() {
     minHeight: 700,
     frame: false,
     titleBarStyle: 'hidden',
-    title: 'BuildSmart Desktop Pro — 3D Hardware Lab & PC Builder (Dec 2026)',
+    title: 'BuildSmart Portable Pro — 1:1 Blender 3D Hardware Lab & PC Builder (Dec 2026)',
     backgroundColor: '#0A0D0E',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -67,6 +67,7 @@ ipcMain.handle('window-control', (_event, action) => {
 });
 
 app.whenReady().then(() => {
+  app.setAppUserModelId('com.buildsmart.portable');
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

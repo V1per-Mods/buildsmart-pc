@@ -59,7 +59,7 @@ export const HardwareLab3DView: React.FC<Props> = ({
   onDirectInstall,
 }) => {
   const isRu = lang === 'ru';
-  const [filterCat, setFilterCat] = useState<'ALL' | 'NVIDIA' | 'AMD-GPU' | 'CPU'>('ALL');
+  const [filterCat, setFilterCat] = useState<'ALL' | 'NVIDIA' | 'AMD-GPU' | 'CPU' | 'BOARD' | 'POWER'>('ALL');
   const [selectedId, setSelectedId] = useState<string>(initialProtoId || PROTOTYPES_3D[0].id);
 
   const [explode, setExplode] = useState(0);
@@ -95,6 +95,8 @@ export const HardwareLab3DView: React.FC<Props> = ({
       if (filterCat === 'NVIDIA') return p.kind === 'gpu' && p.brand === 'NVIDIA';
       if (filterCat === 'AMD-GPU') return p.kind === 'gpu' && p.brand === 'AMD';
       if (filterCat === 'CPU') return p.kind === 'cpu';
+      if (filterCat === 'BOARD') return p.kind === 'mobo' || p.kind === 'ram' || p.kind === 'ssd';
+      if (filterCat === 'POWER') return p.kind === 'psu' || p.kind === 'case';
       return true;
     });
   }, [filterCat]);
@@ -215,7 +217,7 @@ export const HardwareLab3DView: React.FC<Props> = ({
                   </div>
                   <div>
                     <div className="text-[10px] font-mono font-bold" style={{ color: proto.accentColor }}>
-                      {proto.asusEdition || `${proto.brand} CPU`}
+                      {proto.asusEdition || `${proto.brand} ${proto.kind.toUpperCase()}`}
                     </div>
                     <div className="font-semibold text-xs text-white truncate mt-0.5">{proto.name}</div>
                     <div className="text-[10px] text-slate-400 mt-0.5 truncate">{proto.dieName} • {proto.vramOrCache}</div>
@@ -246,8 +248,8 @@ export const HardwareLab3DView: React.FC<Props> = ({
             </div>
             <p className="text-xs text-slate-400">
               {isRu
-                ? 'Реальные текстурированные 3D-модели из Blender: ROG Astral (4 кулера!), ROG Strix, TUF Gaming, ASUS PRIME и CPU!'
-                : 'Real textured Blender GLB models: ROG Astral (Quad-Fan!), ROG Strix, TUF Gaming, ASUS PRIME & CPUs!'}
+                ? '1:1 модели из Blender 5.3: видеокарты ASUS (с пломбой на винте бэкплейта!), процессоры, матплата, ОЗУ, SSD, БП с OLED и корпус!'
+                : '1:1 Blender 5.3 models: ASUS GPUs (real backplate screw seal!), CPUs, Motherboard, RAM, NVMe SSD, OLED PSU & Panoramic Case!'}
             </p>
           </div>
         </div>
@@ -275,6 +277,8 @@ export const HardwareLab3DView: React.FC<Props> = ({
                 { id: 'NVIDIA', label: 'ASUS NVIDIA' },
                 { id: 'AMD-GPU', label: 'ASUS PRIME' },
                 { id: 'CPU', label: 'CPUs (5)' },
+                { id: 'BOARD', label: 'MB/RAM/SSD' },
+                { id: 'POWER', label: 'PSU / Case' },
               ] as const
             ).map((cat) => (
               <button
@@ -309,7 +313,7 @@ export const HardwareLab3DView: React.FC<Props> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="text-[9px] font-mono font-bold" style={{ color: proto.accentColor }}>
-                      {proto.asusEdition || `${proto.brand} CPU`}
+                      {proto.asusEdition || `${proto.brand} ${proto.kind.toUpperCase()}`}
                     </div>
                     <div className="font-semibold text-xs text-white truncate">{proto.name}</div>
                     <div className="text-[10px] text-slate-400 truncate">{proto.dieName}</div>
@@ -455,13 +459,15 @@ export const HardwareLab3DView: React.FC<Props> = ({
             />
           </div>
 
-          {activeProto.kind === 'gpu' && (
+          {(activeProto.kind === 'gpu' || activeProto.kind === 'psu' || activeProto.kind === 'case') && (
             <div className="space-y-2 pt-3 border-t border-white/10">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-white flex items-center gap-1.5">
                   <Fan className="w-4 h-4 text-cyan-400" />
                   {t(lang, 'fanSpeed')}
                   {activeProto.hasRearFan && <span className="text-[10px] text-cyan-300">(4×)</span>}
+                  {activeProto.kind === 'case' && <span className="text-[10px] text-cyan-300">(4× ARGB)</span>}
+                  {activeProto.kind === 'psu' && <span className="text-[10px] text-cyan-300">(135mm)</span>}
                 </span>
                 <span className="font-mono font-bold text-cyan-300">{fanRpm} RPM</span>
               </div>
@@ -477,31 +483,35 @@ export const HardwareLab3DView: React.FC<Props> = ({
             </div>
           )}
 
-          <div className="pt-3 border-t border-white/10 space-y-2">
-            <div className="text-[11px] font-mono uppercase text-slate-400">
-              {isRu ? 'Заводская пломба' : 'Factory Warranty Seal'}
+          {activeProto.kind !== 'ram' && activeProto.kind !== 'case' && (
+            <div className="pt-3 border-t border-white/10 space-y-2">
+              <div className="text-[11px] font-mono uppercase text-slate-400">
+                {activeProto.kind === 'gpu'
+                  ? (isRu ? 'Пломба на винте бэкплейта (1:1)' : 'Backplate Screw Seal (1:1)')
+                  : (isRu ? 'Заводская пломба' : 'Factory Warranty Seal')}
+              </div>
+              <button
+                onClick={() => setLayers((l) => ({ ...l, sealIntact: !l.sealIntact }))}
+                className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 transition cursor-pointer ${
+                  layers.sealIntact
+                    ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
+                    : 'bg-rose-500/20 border-rose-500/50 text-rose-200'
+                }`}
+              >
+                <AlertTriangle className="w-4 h-4" />
+                {layers.sealIntact
+                  ? t(lang, 'peelSeal')
+                  : (isRu ? 'Вернуть пломбу' : 'Restore Warranty Seal')}
+              </button>
             </div>
-            <button
-              onClick={() => setLayers((l) => ({ ...l, sealIntact: !l.sealIntact }))}
-              className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 transition cursor-pointer ${
-                layers.sealIntact
-                  ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
-                  : 'bg-rose-500/20 border-rose-500/50 text-rose-200'
-              }`}
-            >
-              <AlertTriangle className="w-4 h-4" />
-              {layers.sealIntact
-                ? t(lang, 'peelSeal')
-                : (isRu ? 'Вернуть пломбу' : 'Restore Warranty Seal')}
-            </button>
-          </div>
+          )}
 
           <div className="pt-3 border-t border-white/10 space-y-2">
             <div className="text-[11px] font-mono uppercase text-slate-400">
               {isRu ? 'Снятие деталей' : 'Remove Individual Layers'}
             </div>
 
-            {activeProto.kind === 'gpu' ? (
+            {activeProto.kind === 'gpu' && (
               <div className="space-y-1.5">
                 <LayerToggleBtn
                   label={activeProto.hasRearFan ? (isRu ? 'Кулеры (3 спереди + 1 сзади)' : 'Quad Cooling Fans (3+1)') : (isRu ? 'Вентиляторы (Кулеры)' : 'Cooling Fans')}
@@ -509,12 +519,12 @@ export const HardwareLab3DView: React.FC<Props> = ({
                   onClick={() => setLayers((l) => ({ ...l, showFans: !l.showFans }))}
                 />
                 <LayerToggleBtn
-                  label={isRu ? 'Кожух (Shroud)' : 'ASUS Shroud Shell'}
+                  label={isRu ? 'Кожух (Sculpted Shroud)' : 'Sculpted ASUS Shroud'}
                   visible={layers.showShroud}
                   onClick={() => setLayers((l) => ({ ...l, showShroud: !l.showShroud }))}
                 />
                 <LayerToggleBtn
-                  label={isRu ? 'Радиатор и медные трубки' : 'Heatsink & Copper Pipes'}
+                  label={isRu ? 'Радиатор и изогнутые трубки' : 'Heatsink & S-Bent Pipes'}
                   visible={layers.showHeatsink}
                   onClick={() => setLayers((l) => ({ ...l, showHeatsink: !l.showHeatsink, sealIntact: false }))}
                 />
@@ -524,12 +534,89 @@ export const HardwareLab3DView: React.FC<Props> = ({
                   onClick={() => setLayers((l) => ({ ...l, showBackplate: !l.showBackplate, sealIntact: false }))}
                 />
               </div>
-            ) : (
+            )}
+
+            {activeProto.kind === 'cpu' && (
               <div className="space-y-1.5">
                 <LayerToggleBtn
                   label={isRu ? 'Крышка IHS (Скальпировать!)' : 'Nickel IHS (Delid!)'}
                   visible={layers.showIhs}
                   onClick={() => setLayers((l) => ({ ...l, showIhs: !l.showIhs, sealIntact: false }))}
+                />
+              </div>
+            )}
+
+            {activeProto.kind === 'mobo' && (
+              <div className="space-y-1.5">
+                <LayerToggleBtn
+                  label={isRu ? 'Броня VRM + Polymo II + трубка' : 'VRM Armor + Polymo II'}
+                  visible={layers.showShroud}
+                  onClick={() => setLayers((l) => ({ ...l, showShroud: !l.showShroud }))}
+                />
+                <LayerToggleBtn
+                  label={isRu ? 'Радиаторы M.2 и чипсета X870E' : 'M.2 & X870E Heatsinks'}
+                  visible={layers.showHeatsink}
+                  onClick={() => setLayers((l) => ({ ...l, showHeatsink: !l.showHeatsink, sealIntact: false }))}
+                />
+              </div>
+            )}
+
+            {activeProto.kind === 'ram' && (
+              <div className="space-y-1.5">
+                <LayerToggleBtn
+                  label={isRu ? 'Радиаторы Trident Z5 + RGB' : 'Trident Z5 Heatspreaders'}
+                  visible={layers.showShroud}
+                  onClick={() => setLayers((l) => ({ ...l, showShroud: !l.showShroud }))}
+                />
+              </div>
+            )}
+
+            {activeProto.kind === 'ssd' && (
+              <div className="space-y-1.5">
+                <LayerToggleBtn
+                  label={isRu ? 'Радиатор 990 PRO + RGB' : 'Shark-Fin Heatsink + RGB'}
+                  visible={layers.showHeatsink}
+                  onClick={() => setLayers((l) => ({ ...l, showHeatsink: !l.showHeatsink, sealIntact: false }))}
+                />
+                <LayerToggleBtn
+                  label={isRu ? 'Нижняя термопластина' : 'Bottom Thermal Plate'}
+                  visible={layers.showBackplate}
+                  onClick={() => setLayers((l) => ({ ...l, showBackplate: !l.showBackplate }))}
+                />
+              </div>
+            )}
+
+            {activeProto.kind === 'psu' && (
+              <div className="space-y-1.5">
+                <LayerToggleBtn
+                  label={isRu ? 'Вентилятор 135мм Axial-tech' : '135mm Axial-Tech Fan'}
+                  visible={layers.showFans}
+                  onClick={() => setLayers((l) => ({ ...l, showFans: !l.showFans }))}
+                />
+                <LayerToggleBtn
+                  label={isRu ? 'Верхняя крышка + OLED-экран' : 'Top Cover & Magnetic OLED'}
+                  visible={layers.showShroud}
+                  onClick={() => setLayers((l) => ({ ...l, showShroud: !l.showShroud, sealIntact: false }))}
+                />
+                <LayerToggleBtn
+                  label={isRu ? 'Внутренние GaN-радиаторы' : 'Internal GaN Heatsinks'}
+                  visible={layers.showHeatsink}
+                  onClick={() => setLayers((l) => ({ ...l, showHeatsink: !l.showHeatsink }))}
+                />
+              </div>
+            )}
+
+            {activeProto.kind === 'case' && (
+              <div className="space-y-1.5">
+                <LayerToggleBtn
+                  label={isRu ? '3× Панорамные стёкла' : '3-Sided Tempered Glass'}
+                  visible={layers.showShroud}
+                  onClick={() => setLayers((l) => ({ ...l, showShroud: !l.showShroud }))}
+                />
+                <LayerToggleBtn
+                  label={isRu ? '4× Корпусных ARGB кулера' : '4× Chassis ARGB Fans'}
+                  visible={layers.showFans}
+                  onClick={() => setLayers((l) => ({ ...l, showFans: !l.showFans }))}
                 />
               </div>
             )}
@@ -618,7 +705,15 @@ const BlenderModelViewport3D: React.FC<CanvasProps> = ({
     scene.background = new THREE.Color('#080A0E');
 
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
-    camera.position.set(5.4, 3.8, 6.2);
+    if (prototype.kind === 'case') {
+      camera.position.set(6.8, 3.8, 7.6);
+    } else if (prototype.kind === 'mobo') {
+      camera.position.set(5.4, 5.8, 6.2);
+    } else if (prototype.kind === 'cpu') {
+      camera.position.set(3.6, 3.6, 4.2);
+    } else {
+      camera.position.set(5.4, 3.8, 6.2);
+    }
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(width, height);
@@ -714,6 +809,13 @@ const BlenderModelViewport3D: React.FC<CanvasProps> = ({
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
             for (const m of mats) {
               if (m instanceof THREE.MeshStandardMaterial) {
+                // Keep panoramic case tempered glass crystal-clear and glossy in WebGL!
+                if (m.name?.includes('Glass') || (prototype.kind === 'case' && n.startsWith('Layer_Shroud') && m.transparent)) {
+                  m.transparent = true;
+                  m.opacity = 0.18;
+                  m.roughness = 0.05;
+                  m.depthWrite = false;
+                }
                 const isHot = n.includes('Die') || n.includes('Heatsink');
                 standardMats.push({
                   mat: m,
@@ -759,12 +861,16 @@ const BlenderModelViewport3D: React.FC<CanvasProps> = ({
       const exp = s.explode;
       const radPerSec = (s.fanRpm / 60) * Math.PI * 0.45;
 
-      // Spin all Blender GLB fans (including 4th rear fan on ROG Astral!)
+      // Spin all Blender GLB fans around their true local axle (works for GPU, 4th rear Astral fan, PSU 135mm & Case 4x ARGB fans!)
       for (const f of fanRotors) {
         f.obj.visible = s.layers.showFans;
-        f.obj.rotation.y += radPerSec * dt * f.dir;
-        const targetY = f.baseY + (f.isRear ? -exp * 1.65 : exp * 2.85);
-        f.obj.position.y = THREE.MathUtils.lerp(f.obj.position.y, targetY, 0.12);
+        f.obj.rotateY(radPerSec * dt * f.dir);
+        if (prototype.kind === 'case') {
+          f.obj.position.y = THREE.MathUtils.lerp(f.obj.position.y, f.baseY + exp * 0.45, 0.12);
+        } else {
+          const targetY = f.baseY + (f.isRear ? -exp * 1.65 : exp * 2.85);
+          f.obj.position.y = THREE.MathUtils.lerp(f.obj.position.y, targetY, 0.12);
+        }
       }
 
       if (layerMap.Layer_Backplate) {
@@ -808,16 +914,23 @@ const BlenderModelViewport3D: React.FC<CanvasProps> = ({
         );
       }
       if (layerMap.Layer_Seal) {
-        const targetY = s.layers.sealIntact
-          ? layerMap.Layer_Seal.baseY + exp * 2.15
-          : layerMap.Layer_Seal.baseY + 3.4;
+        const isGpuBackplateSeal = prototype.kind === 'gpu';
+        const targetY = isGpuBackplateSeal
+          ? (s.layers.sealIntact
+              ? layerMap.Layer_Seal.baseY - exp * 1.4
+              : layerMap.Layer_Seal.baseY - 3.2)
+          : (s.layers.sealIntact
+              ? layerMap.Layer_Seal.baseY + exp * 2.15
+              : layerMap.Layer_Seal.baseY + 3.4);
         layerMap.Layer_Seal.obj.position.y = THREE.MathUtils.lerp(layerMap.Layer_Seal.obj.position.y, targetY, 0.12);
         layerMap.Layer_Seal.obj.rotation.x = THREE.MathUtils.lerp(
           layerMap.Layer_Seal.obj.rotation.x,
           s.layers.sealIntact ? 0 : 1.1,
           0.12
         );
-        layerMap.Layer_Seal.obj.visible = s.layers.sealIntact || layerMap.Layer_Seal.obj.position.y < layerMap.Layer_Seal.baseY + 3.0;
+        layerMap.Layer_Seal.obj.visible = isGpuBackplateSeal
+          ? (s.layers.sealIntact || layerMap.Layer_Seal.obj.position.y > layerMap.Layer_Seal.baseY - 2.8)
+          : (s.layers.sealIntact || layerMap.Layer_Seal.obj.position.y < layerMap.Layer_Seal.baseY + 3.0);
       }
 
       for (const sm of standardMats) {

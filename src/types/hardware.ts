@@ -235,8 +235,8 @@ export interface GameTitle {
 
 export interface Prototype3D {
   id: string;
-  kind: 'gpu' | 'cpu';
-  brand: 'NVIDIA' | 'AMD' | 'Intel';
+  kind: 'gpu' | 'cpu' | 'mobo' | 'ram' | 'ssd' | 'psu' | 'case';
+  brand: 'NVIDIA' | 'AMD' | 'Intel' | 'ASUS' | 'G.Skill' | 'Samsung' | 'Lian Li';
   asusEdition?: AsusEdition;
   modelUrl: string;
   renderUrl: string;

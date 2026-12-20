@@ -1,19 +1,41 @@
 import React from 'react';
 import { Cpu, Gpu } from '../types/hardware';
-import { getCpuVisual, getGpuVisual, shortModelTag } from '../utils/hardwareVisuals';
+import {
+  COMPONENT_VISUALS,
+  ComponentVisualKind,
+  getCpuVisual,
+  getGpuVisual,
+  shortModelTag,
+} from '../utils/hardwareVisuals';
 
 interface Props {
   gpu?: Gpu;
   cpu?: Cpu;
+  componentKind?: ComponentVisualKind;
+  customTag?: string;
   size?: 'sm' | 'md' | 'lg';
   showTag?: boolean;
 }
 
-export const HardwareThumb: React.FC<Props> = ({ gpu, cpu, size = 'md', showTag = true }) => {
-  const visual = gpu ? getGpuVisual(gpu) : cpu ? getCpuVisual(cpu) : null;
+export const HardwareThumb: React.FC<Props> = ({
+  gpu,
+  cpu,
+  componentKind,
+  customTag,
+  size = 'md',
+  showTag = true,
+}) => {
+  const visual = gpu
+    ? getGpuVisual(gpu)
+    : cpu
+    ? getCpuVisual(cpu)
+    : componentKind
+    ? COMPONENT_VISUALS[componentKind]
+    : null;
   if (!visual) return null;
 
-  const modelTag = gpu ? shortModelTag(gpu.name) : cpu ? shortModelTag(cpu.name) : '';
+  const modelTag =
+    customTag || (gpu ? shortModelTag(gpu.name) : cpu ? shortModelTag(cpu.name) : visual.editionLabel);
 
   const dims =
     size === 'sm'

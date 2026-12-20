@@ -65,26 +65,26 @@ export const MirrorDownloadModal: React.FC<Props> = ({
       desktop: true,
     },
     {
-      ru: 'Полная 3D-разборка видеокарт (5 NVIDIA + 5 AMD, RTX 50 & RX 9000)',
-      en: 'Full 3D GPU Disassembly (5 NVIDIA + 5 AMD, RTX 50 & RX 9000)',
+      ru: '1:1 3D-разборка видеокарт ASUS (ROG Astral, Strix, TUF, PRIME) с пломбой на винте бэкплейта',
+      en: '1:1 3D ASUS GPU Disassembly (ROG Astral, Strix, TUF, PRIME) with Real Backplate Screw Seal',
       web: false,
       desktop: true,
     },
     {
-      ru: '3D-разборка процессоров (Ryzen 9000X3D, Core Ultra, Xeon, Athlon)',
-      en: '3D CPU Delidding & PGA Pin Inspection (Ryzen, Core Ultra, Xeon, Athlon)',
+      ru: '1:1 3D процессоры (AM5, LGA1851, Xeon, Athlon PGA) + Матплата, ОЗУ, SSD, БП с OLED и Корпус!',
+      en: '1:1 3D CPUs (AM5, LGA1851, Xeon, Athlon PGA) + Motherboard, RAM, NVMe SSD, OLED PSU & Case!',
       web: false,
       desktop: true,
     },
     {
-      ru: 'Снятие кулеров, срыв пломб, осмотр чипов и тепловизор',
-      en: 'Removable Coolers, Peeling Warranty Seals, Silicon Dies & Thermal Mode',
+      ru: 'Снятие кулеров, стёкол, радиаторов, срыв пломб, осмотр чипов и тепловизор',
+      en: 'Removable Fans, Glass, Heatsinks, Peeling Warranty Seals, Silicon Dies & Thermal Mode',
       web: false,
       desktop: true,
     },
     {
-      ru: 'Ярлык на Рабочем столе + чтение реального железа Windows-ПК',
-      en: 'Desktop & Start Menu Shortcut + Real Windows Host Telemetry',
+      ru: 'Без установки (Portable .EXE) • 100% независимо от браузера • работает оффлайн',
+      en: 'Zero-Install Portable .EXE • 100% Browser-Independent • Works Completely Offline',
       web: false,
       desktop: true,
     },
@@ -120,8 +120,8 @@ export const MirrorDownloadModal: React.FC<Props> = ({
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-400/40 text-emerald-300 text-xs font-mono mb-2">
                 <Zap className="w-3.5 h-3.5" />
                 {isDesktop
-                  ? (isRu ? 'ПК-ВЕРСИЯ PRO УЖЕ АКТИВНА' : 'DESKTOP PRO ALREADY ACTIVE')
-                  : (isRu ? 'ПРЯМАЯ УСТАНОВКА В 1 КЛИК • WINDOWS 10/11' : 'DIRECT 1-CLICK INSTALL • WINDOWS 10/11')}
+                  ? (isRu ? 'ПОРТАТИВНАЯ ПК-ВЕРСИЯ PRO УЖЕ АКТИВНА' : 'STANDALONE PORTABLE PRO ALREADY ACTIVE')
+                  : (isRu ? 'БЕЗ УСТАНОВКИ • НЕЗАВИСИМОЕ PORTABLE .EXE ПРИЛОЖЕНИЕ' : 'ZERO-INSTALL • 100% BROWSER-INDEPENDENT PORTABLE .EXE')}
               </div>
               <h2 className="font-display font-bold text-2xl text-white">
                 {t(lang, 'mirrorModalTitle')}
@@ -131,7 +131,7 @@ export const MirrorDownloadModal: React.FC<Props> = ({
 
             <div className="p-6 max-h-[75vh] overflow-y-auto space-y-6">
               <div className="grid sm:grid-cols-2 gap-3.5">
-                {/* PRIMARY: DIRECT 1-CLICK INSTALLER */}
+                {/* PRIMARY: ZERO-INSTALL STANDALONE PORTABLE .EXE */}
                 <motion.button
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
@@ -140,7 +140,7 @@ export const MirrorDownloadModal: React.FC<Props> = ({
                 >
                   <div className="flex items-center justify-between w-full mb-2">
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-black text-[10px] font-mono font-extrabold">
-                      {isRu ? 'ПРЯМАЯ УСТАНОВКА • 1 КЛИК' : 'DIRECT INSTALL • INSTANT'}
+                      {isRu ? 'БЕЗ УСТАНОВКИ • PORTABLE .EXE' : 'ZERO-INSTALL • PORTABLE .EXE'}
                     </span>
                     <Download className="w-5 h-5 text-emerald-300 group-hover:translate-y-0.5 transition" />
                   </div>
@@ -150,15 +150,15 @@ export const MirrorDownloadModal: React.FC<Props> = ({
                   <div className="text-xs text-slate-200 mt-1.5 leading-relaxed">
                     {downloaded
                       ? (isRu
-                          ? 'Загрузка началась! Запустите BuildSmart-Setup-2026.exe для мгновенной установки.'
-                          : 'Download started! Run BuildSmart-Setup-2026.exe to install & unlock 3D Lab.')
+                          ? 'Загрузка началась! Просто дважды кликните BuildSmart-Portable-2026.exe — установка не требуется.'
+                          : 'Download started! Just double-click BuildSmart-Portable-2026.exe — zero installation required.')
                       : (isRu
-                          ? `Прямой Windows-установщик (~${DESKTOP_MIRRORS.directInstallerSizeKb} КБ) — создаёт ярлык на рабочем столе, читает железо ПК и сразу открывает 3D Лабораторию!`
-                          : `Native Windows Installer (~${DESKTOP_MIRRORS.directInstallerSizeKb} KB) — creates Desktop & Start Menu shortcut, reads live PC specs & unlocks 3D Lab!`)}
+                          ? `Полностью автономное ПК-приложение (~${DESKTOP_MIRRORS.offlinePortableSizeMb} МБ) БЕЗ установки и БЕЗ браузера — все 15 1:1 Blender-моделей уже внутри!`
+                          : `100% browser-independent standalone Windows app (~${DESKTOP_MIRRORS.offlinePortableSizeMb} MB) with ZERO installation — all 15 1:1 Blender 3D models bundled offline!`)}
                   </div>
                 </motion.button>
 
-                {/* SECONDARY: OFFLINE PORTABLE MIRROR */}
+                {/* SECONDARY: GITHUB RELEASES MIRROR */}
                 <motion.button
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
@@ -172,12 +172,12 @@ export const MirrorDownloadModal: React.FC<Props> = ({
                     <ExternalLink className="w-5 h-5 text-violet-300 group-hover:translate-x-0.5 transition" />
                   </div>
                   <div className="font-display font-bold text-base text-white">
-                    {isRu ? 'Оффлайн Portable Electron .EXE' : 'Offline Portable Electron .EXE'}
+                    {isRu ? 'Зеркало GitHub Releases + Исходный код' : 'GitHub Releases Mirror + Source Code'}
                   </div>
                   <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
                     {isRu
-                      ? `Полностью автономная сборка (~${DESKTOP_MIRRORS.offlinePortableSizeMb} МБ) + исходный код и релизы на GitHub.`
-                      : `Standalone offline package (~${DESKTOP_MIRRORS.offlinePortableSizeMb} MB) + full source & releases on GitHub.`}
+                      ? 'Резервная страница релизов GitHub, история версий, скрипты Blender 5.3 и сборка Electron.'
+                      : 'Backup GitHub Releases page, version history, Blender 5.3 scripts & Electron source.'}
                   </div>
                 </motion.button>
               </div>
@@ -185,15 +185,15 @@ export const MirrorDownloadModal: React.FC<Props> = ({
               <div className="flex flex-wrap items-center gap-4 px-4 py-3 rounded-2xl bg-black/40 border border-white/10 text-xs text-slate-400">
                 <span className="inline-flex items-center gap-1.5 text-emerald-400">
                   <ShieldCheck className="w-4 h-4" />
-                  {isRu ? 'Прямая загрузка с сервера' : 'Direct Server Download'}
+                  {isRu ? '100% Без браузера • Без установки' : '100% Browser-Free • Zero Install'}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Monitor className="w-4 h-4 text-cyan-400" />
-                  Windows 10 / 11 (x64)
+                  Windows 10 / 11 (x64 Portable)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Box className="w-4 h-4 text-violet-400" />
-                  Three.js 3D Hardware Lab
+                  15 Blender 1:1 3D Models
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <HardDrive className="w-4 h-4 text-amber-400" />

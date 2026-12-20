@@ -139,6 +139,51 @@ export function getCpuVisual(cpu: Pick<Cpu, 'id' | 'brand' | 'socket' | 'family'
   };
 }
 
+export type ComponentVisualKind = 'mobo' | 'ram' | 'ssd' | 'psu' | 'case';
+
+export const COMPONENT_VISUALS: Record<
+  ComponentVisualKind,
+  HardwareVisualAsset & { protoId: string }
+> = {
+  mobo: {
+    editionLabel: 'ASUS ROG X870E Hero',
+    renderUrl: './renders/mobo_rog_x870e.png',
+    modelUrl: './models/mobo_rog_x870e.glb',
+    accentHex: '#F43F5E',
+    protoId: 'mobo-rog-x870e',
+  },
+  ram: {
+    editionLabel: 'Trident Z5 Neo DDR5',
+    renderUrl: './renders/ram_trident_z5.png',
+    modelUrl: './models/ram_trident_z5.glb',
+    accentHex: '#14F1D9',
+    protoId: 'ram-trident-z5',
+  },
+  ssd: {
+    editionLabel: 'Samsung 990 PRO NVMe',
+    renderUrl: './renders/ssd_990_pro.png',
+    modelUrl: './models/ssd_990_pro.glb',
+    accentHex: '#06B6D4',
+    protoId: 'ssd-samsung-990pro',
+  },
+  psu: {
+    editionLabel: 'ROG Thor 1300W OLED',
+    renderUrl: './renders/psu_rog_thor.png',
+    modelUrl: './models/psu_rog_thor.glb',
+    accentHex: '#10B981',
+    fanCount: 1,
+    protoId: 'psu-rog-thor-1300',
+  },
+  case: {
+    editionLabel: 'Lian Li O11 Vision',
+    renderUrl: './renders/case_o11_vision.png',
+    modelUrl: './models/case_o11_vision.glb',
+    accentHex: '#22D3EE',
+    fanCount: 4,
+    protoId: 'case-o11-vision',
+  },
+};
+
 export function shortModelTag(name: string): string {
   return name
     .replace('NVIDIA GeForce ', '')

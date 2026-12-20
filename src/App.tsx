@@ -155,20 +155,22 @@ export function App() {
     setTimeout(() => setXboxToast(null), 3800);
   };
 
-  // Direct 1-Click .EXE Installer download!
+  // Download Zero-Install Standalone Portable .EXE (100% Browser-Independent!)
   const triggerDirectInstall = () => {
     const a = document.createElement('a');
     a.href = DESKTOP_MIRRORS.directInstallerUrl;
     a.download = DESKTOP_MIRRORS.directInstallerName;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
 
     showToast(
-      prefs.lang === 'ru' ? 'Прямая установка запущена!' : 'Direct Install Started!',
+      prefs.lang === 'ru' ? 'Portable .EXE загружается!' : 'Portable .EXE Downloading!',
       prefs.lang === 'ru'
-        ? `Загружается ${DESKTOP_MIRRORS.directInstallerName} — запустите файл для 3D Лаборатории`
-        : `Downloading ${DESKTOP_MIRRORS.directInstallerName} — run to install & unlock 3D Lab`
+        ? `${DESKTOP_MIRRORS.directInstallerName} — без установки и без браузера!`
+        : `${DESKTOP_MIRRORS.directInstallerName} — zero install, 100% standalone!`
     );
   };
 
