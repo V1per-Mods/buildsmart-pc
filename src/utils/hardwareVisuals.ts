@@ -1,4 +1,5 @@
 import { Cpu, Gpu, SketchfabModelItem } from '../types/hardware';
+import { CPU_SKETCHFAB_MAP, GPU_SKETCHFAB_MAP } from '../data/sketchfabMap';
 
 export interface HardwareVisualAsset {
   editionLabel: string;
@@ -179,64 +180,84 @@ export function getSketchfabEmbedUrl(uid: string, autospin = true): string {
 export function getGpuVisual(
   gpu: Pick<Gpu, 'id' | 'brand' | 'series' | 'year' | 'name'>
 ): HardwareVisualAsset {
-  if (gpu.brand === 'Intel') {
-    const m = gpu.series.includes('B-Series') || gpu.id.includes('b5') ? SKETCHFAB_CATALOG.intel_arc_b : SKETCHFAB_CATALOG.intel_arc_a;
+  const exact = GPU_SKETCHFAB_MAP[gpu.id];
+  const accentHex =
+    gpu.brand === 'Intel'
+      ? '#38BDF8'
+      : gpu.brand === 'AMD'
+      ? '#F43F5E'
+      : '#10B981';
+
+  const editionLabel =
+    gpu.brand === 'NVIDIA'
+      ? 'Founders Edition'
+      : gpu.brand === 'Intel'
+      ? 'Limited Edition'
+      : 'Radeon Reference';
+
+  if (exact) {
     return {
-      editionLabel: m.label,
-      renderUrl: m.thumb,
-      sketchfabUid: m.uid,
-      sketchfabAuthor: m.author,
-      accentHex: '#38BDF8',
+      editionLabel,
+      renderUrl: '',
+      sketchfabUid: exact.uid,
+      sketchfabAuthor: exact.author,
+      accentHex,
     };
   }
 
-  if (gpu.brand === 'AMD') {
-    if (gpu.series.includes('9000')) {
-      const m = SKETCHFAB_CATALOG.amd_rx9000;
-      return { editionLabel: m.label, renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#F43F5E' };
-    }
-    if (gpu.series.includes('7000')) {
-      const m = SKETCHFAB_CATALOG.amd_rx7000;
-      return { editionLabel: m.label, renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#EF4444' };
-    }
-    if (gpu.series.includes('6000')) {
-      const m = SKETCHFAB_CATALOG.amd_rx6000;
-      return { editionLabel: m.label, renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#DC2626' };
-    }
-    if (gpu.series.includes('5000')) {
-      const m = SKETCHFAB_CATALOG.amd_rx5000;
-      return { editionLabel: m.label, renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#E11D48' };
-    }
-    const m = SKETCHFAB_CATALOG.amd_classic;
-    return { editionLabel: m.label, renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#FB7185' };
+  if (gpu.brand === 'Intel') {
+    const m = gpu.series.includes('B-Series') || gpu.id.includes('b5') ? SKETCHFAB_CATALOG.intel_arc_b : SKETCHFAB_CATALOG.intel_arc_a;
+    return { editionLabel: m.label, renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#38BDF8' };
   }
 
-  // NVIDIA — STRICTLY FOUNDERS EDITION ACROSS ALL GENERATIONS!
-  if (gpu.series.includes('50 Series')) {
-    const m = SKETCHFAB_CATALOG.nv_rtx50_fe;
-    return { editionLabel: 'Founders Edition', renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#10B981' };
+  if (gpu.brand === 'AMD') {
+    const m = gpu.series.includes('9000')
+      ? SKETCHFAB_CATALOG.amd_rx9000
+      : gpu.series.includes('7000')
+      ? SKETCHFAB_CATALOG.amd_rx7000
+      : gpu.series.includes('6000')
+      ? SKETCHFAB_CATALOG.amd_rx6000
+      : gpu.series.includes('5000')
+      ? SKETCHFAB_CATALOG.amd_rx5000
+      : SKETCHFAB_CATALOG.amd_classic;
+    return { editionLabel: m.label, renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#F43F5E' };
   }
-  if (gpu.series.includes('40 Series')) {
-    const m = SKETCHFAB_CATALOG.nv_rtx40_fe;
-    return { editionLabel: 'Founders Edition', renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#34D399' };
-  }
-  if (gpu.series.includes('30 Series')) {
-    const m = SKETCHFAB_CATALOG.nv_rtx30_fe;
-    return { editionLabel: 'Founders Edition', renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#22C55E' };
-  }
-  if (gpu.series.includes('20 Series') || gpu.series.includes('16 Series')) {
-    const m = SKETCHFAB_CATALOG.nv_rtx20_fe;
-    return { editionLabel: 'Founders Edition', renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#4ADE80' };
-  }
-  if (gpu.series.includes('10 Series')) {
-    const m = SKETCHFAB_CATALOG.nv_gtx10_fe;
-    return { editionLabel: 'Founders Edition', renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#84CC16' };
-  }
-  const m = SKETCHFAB_CATALOG.nv_gtx_classic_fe;
-  return { editionLabel: 'Founders Edition', renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#A3E635' };
+
+  const m = gpu.series.includes('50 Series')
+    ? SKETCHFAB_CATALOG.nv_rtx50_fe
+    : gpu.series.includes('40 Series')
+    ? SKETCHFAB_CATALOG.nv_rtx40_fe
+    : gpu.series.includes('30 Series')
+    ? SKETCHFAB_CATALOG.nv_rtx30_fe
+    : gpu.series.includes('20 Series') || gpu.series.includes('16 Series')
+    ? SKETCHFAB_CATALOG.nv_rtx20_fe
+    : gpu.series.includes('10 Series')
+    ? SKETCHFAB_CATALOG.nv_gtx10_fe
+    : SKETCHFAB_CATALOG.nv_gtx_classic_fe;
+  return { editionLabel: 'Founders Edition', renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#10B981' };
 }
 
 export function getCpuVisual(cpu: Pick<Cpu, 'id' | 'brand' | 'socket' | 'family' | 'year'>): HardwareVisualAsset {
+  const exact = CPU_SKETCHFAB_MAP[cpu.id];
+  const accentHex =
+    cpu.family.includes('Threadripper') || cpu.socket === 'sTR5'
+      ? '#F97316'
+      : cpu.family.includes('Xeon')
+      ? '#F59E0B'
+      : cpu.brand === 'Intel'
+      ? '#38BDF8'
+      : '#EF4444';
+
+  if (exact) {
+    return {
+      editionLabel: `${cpu.brand} ${cpu.socket}`,
+      renderUrl: '',
+      sketchfabUid: exact.uid,
+      sketchfabAuthor: exact.author,
+      accentHex,
+    };
+  }
+
   if (cpu.family.includes('Threadripper') || cpu.socket === 'sTR5') {
     const m = SKETCHFAB_CATALOG.cpu_threadripper;
     return { editionLabel: 'AMD Threadripper', renderUrl: m.thumb, sketchfabUid: m.uid, sketchfabAuthor: m.author, accentHex: '#F97316' };

@@ -24,7 +24,6 @@ import { GPUS } from '../data/gpus';
 import { CurrencyCode, Language } from '../types/hardware';
 import { formatPrice } from '../data/currencies';
 import { t } from '../data/i18n';
-import { HardwareThumb } from './HardwareThumb';
 
 interface Props {
   currency: CurrencyCode;
@@ -173,16 +172,15 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
             ))}
           </div>
 
-          {/* Selectors + 2D Blender Visual Appearance Cards */}
+          {/* Minimalist Selectors (No Card Photos) */}
           <div className="grid md:grid-cols-11 gap-4 items-center">
-            <div className="md:col-span-5 glass-panel rounded-3xl p-4 border-l-4 border-l-cyan-400 flex items-center gap-3.5">
-              <HardwareThumb gpu={gpuA} size="lg" />
+            <div className="md:col-span-5 console-surface rounded-3xl p-4 border-l-2 border-l-white flex items-center gap-3.5">
               <div className="flex-1 min-w-0">
-                <div className="text-[11px] font-mono text-cyan-400 mb-1">GPU #1 • {gpuA.edition || gpuA.brand}</div>
+                <div className="text-[11px] font-mono text-white/60 mb-1.5">GPU #1 • {gpuA.edition || gpuA.brand}</div>
                 <select
                   value={gpuAId}
                   onChange={(e) => setGpuAId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-semibold text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-medium text-white"
                 >
                   {GPUS.map((g) => (
                     <option key={g.id} value={g.id}>
@@ -192,7 +190,7 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
                 </select>
                 <div className="flex items-center justify-between mt-2.5 text-xs text-slate-400">
                   <span>{gpuA.vramGb}GB {gpuA.vramType} • {gpuA.tdpW}W</span>
-                  <span className="font-mono font-bold text-emerald-300">{formatPrice(gpuA.priceUsd, currency)}</span>
+                  <span className="font-mono font-semibold text-white">{formatPrice(gpuA.priceUsd, currency)}</span>
                 </div>
               </div>
             </div>
@@ -200,20 +198,19 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
             <div className="md:col-span-1 flex justify-center">
               <button
                 onClick={() => { setGpuAId(gpuBId); setGpuBId(gpuAId); }}
-                className="w-10 h-10 rounded-full bg-black/60 border border-white/15 hover:border-emerald-400 flex items-center justify-center text-emerald-300 transition cursor-pointer"
+                className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/15 hover:border-white flex items-center justify-center text-white transition cursor-pointer"
               >
                 <ArrowLeftRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="md:col-span-5 glass-panel rounded-3xl p-4 border-l-4 border-l-violet-400 flex items-center gap-3.5">
-              <HardwareThumb gpu={gpuB} size="lg" />
+            <div className="md:col-span-5 console-surface rounded-3xl p-4 border-l-2 border-l-slate-400 flex items-center gap-3.5">
               <div className="flex-1 min-w-0">
-                <div className="text-[11px] font-mono text-violet-400 mb-1">GPU #2 • {gpuB.edition || gpuB.brand}</div>
+                <div className="text-[11px] font-mono text-white/60 mb-1.5">GPU #2 • {gpuB.edition || gpuB.brand}</div>
                 <select
                   value={gpuBId}
                   onChange={(e) => setGpuBId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-semibold text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-medium text-white"
                 >
                   {GPUS.map((g) => (
                     <option key={g.id} value={g.id}>
@@ -223,7 +220,7 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
                 </select>
                 <div className="flex items-center justify-between mt-2.5 text-xs text-slate-400">
                   <span>{gpuB.vramGb}GB {gpuB.vramType} • {gpuB.tdpW}W</span>
-                  <span className="font-mono font-bold text-emerald-300">{formatPrice(gpuB.priceUsd, currency)}</span>
+                  <span className="font-mono font-semibold text-white">{formatPrice(gpuB.priceUsd, currency)}</span>
                 </div>
               </div>
             </div>
@@ -254,7 +251,7 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
                 <div className="text-[11px] font-mono text-emerald-300 uppercase">{t(lang, 'valueWinner')}</div>
                 <div className="font-display font-bold text-base text-white">{gpuValueWinner.name}</div>
                 <div className="text-xs text-slate-300">
-                  {lang === 'ru' ? 'Лучший балл производительности на каждый вложенный рубль/доллар' : 'Highest performance score per dollar spent'}
+                  {lang === 'ru' ? 'Лучший балл производительности на каждый вложенный доллар' : 'Highest performance score per dollar spent'}
                 </div>
               </div>
             </div>
@@ -306,7 +303,7 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
             {[
               { label: 'Ryzen 9850X3D vs Core Ultra 9 285K', a: 'r7-9850x3d', b: 'ultra-9-285k' },
               { label: 'Ryzen 9850X3D vs Ryzen 9800X3D', a: 'r7-9850x3d', b: 'r7-9800x3d' },
-              { label: 'Core Ultra 5 250K Plus vs Ryzen 7600X', a: 'ultra-5-250k-plus', b: 'r5-7600x' },
+              { label: 'Core Ultra 5 245K vs Ryzen 7600X', a: 'ultra-5-245k', b: 'r5-7600x' },
               { label: 'Xeon E5-2680 v4 vs Ryzen 5 5600', a: 'xeon-e5-2680v4', b: 'r5-5600' },
               { label: 'Athlon 3000G vs i3-12100F', a: 'athlon-3000g', b: 'i3-12100f' },
             ].map((m) => (
@@ -321,14 +318,13 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
           </div>
 
           <div className="grid md:grid-cols-11 gap-4 items-center">
-            <div className="md:col-span-5 glass-panel rounded-3xl p-4 border-l-4 border-l-cyan-400 flex items-center gap-3.5">
-              <HardwareThumb cpu={cpuA} size="lg" />
+            <div className="md:col-span-5 console-surface rounded-3xl p-4 border-l-2 border-l-white flex items-center gap-3.5">
               <div className="flex-1 min-w-0">
-                <div className="text-[11px] font-mono text-cyan-400 mb-1">CPU #1 • {cpuA.socket}</div>
+                <div className="text-[11px] font-mono text-white/60 mb-1.5">CPU #1 • {cpuA.socket}</div>
                 <select
                   value={cpuAId}
                   onChange={(e) => setCpuAId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-semibold text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-medium text-white"
                 >
                   {CPUS.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -338,7 +334,7 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
                 </select>
                 <div className="flex items-center justify-between mt-2.5 text-xs text-slate-400">
                   <span>{cpuA.cores}C/{cpuA.threads}T • {cpuA.boostGhz}GHz</span>
-                  <span className="font-mono font-bold text-emerald-300">{formatPrice(cpuA.priceUsd, currency)}</span>
+                  <span className="font-mono font-semibold text-white">{formatPrice(cpuA.priceUsd, currency)}</span>
                 </div>
               </div>
             </div>
@@ -346,20 +342,19 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
             <div className="md:col-span-1 flex justify-center">
               <button
                 onClick={() => { setCpuAId(cpuBId); setCpuBId(cpuAId); }}
-                className="w-10 h-10 rounded-full bg-black/60 border border-white/15 hover:border-emerald-400 flex items-center justify-center text-emerald-300 transition cursor-pointer"
+                className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/15 hover:border-white flex items-center justify-center text-white transition cursor-pointer"
               >
                 <ArrowLeftRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="md:col-span-5 glass-panel rounded-3xl p-4 border-l-4 border-l-violet-400 flex items-center gap-3.5">
-              <HardwareThumb cpu={cpuB} size="lg" />
+            <div className="md:col-span-5 console-surface rounded-3xl p-4 border-l-2 border-l-slate-400 flex items-center gap-3.5">
               <div className="flex-1 min-w-0">
-                <div className="text-[11px] font-mono text-violet-400 mb-1">CPU #2 • {cpuB.socket}</div>
+                <div className="text-[11px] font-mono text-white/60 mb-1.5">CPU #2 • {cpuB.socket}</div>
                 <select
                   value={cpuBId}
                   onChange={(e) => setCpuBId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-semibold text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/15 text-xs font-medium text-white"
                 >
                   {CPUS.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -369,7 +364,7 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
                 </select>
                 <div className="flex items-center justify-between mt-2.5 text-xs text-slate-400">
                   <span>{cpuB.cores}C/{cpuB.threads}T • {cpuB.boostGhz}GHz</span>
-                  <span className="font-mono font-bold text-emerald-300">{formatPrice(cpuB.priceUsd, currency)}</span>
+                  <span className="font-mono font-semibold text-white">{formatPrice(cpuB.priceUsd, currency)}</span>
                 </div>
               </div>
             </div>
@@ -486,8 +481,11 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
                     className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/65 border border-slate-800 hover:border-slate-700 transition"
                   >
                     <div className="flex items-center gap-3 min-w-[220px] flex-1">
-                      <span className="w-6 text-center font-mono text-xs font-bold text-slate-400">#{idx + 1}</span>
-                      <HardwareThumb gpu={g} size="sm" showTag={false} />
+                      <span className="w-7 text-center font-mono text-xs font-medium text-slate-400">#{idx + 1}</span>
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: g.brand === 'NVIDIA' ? '#10B981' : g.brand === 'AMD' ? '#F43F5E' : '#38BDF8' }}
+                      />
                       <div className="min-w-0">
                         <div className="font-semibold text-sm text-white truncate">{g.name}</div>
                         <div className="text-[11px] text-slate-400">
@@ -531,8 +529,11 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
                     className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/65 border border-slate-800 hover:border-slate-700 transition"
                   >
                     <div className="flex items-center gap-3 min-w-[220px] flex-1">
-                      <span className="w-6 text-center font-mono text-xs font-bold text-slate-400">#{idx + 1}</span>
-                      <HardwareThumb cpu={c} size="sm" showTag={false} />
+                      <span className="w-7 text-center font-mono text-xs font-medium text-slate-400">#{idx + 1}</span>
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: c.brand === 'Intel' ? '#38BDF8' : '#F43F5E' }}
+                      />
                       <div className="min-w-0">
                         <div className="font-semibold text-sm text-white truncate">{c.name}</div>
                         <div className="text-[11px] text-slate-400">

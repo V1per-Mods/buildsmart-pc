@@ -187,8 +187,11 @@ export interface PcBuild {
   createdAt?: string;
 }
 
+export type PresetCategory = 'Budget' | 'Mid-Range' | 'High-End' | 'Workstation' | 'Classic';
+
 export interface BuildPreset {
   id: string;
+  category: PresetCategory;
   nameRu: string;
   nameEn: string;
   tagRu: string;

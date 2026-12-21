@@ -42,7 +42,6 @@ import { analyzeBuild, autoMatchBuild } from '../utils/autoMatch';
 import { computeSmartDiagnostics } from '../utils/aiEngine';
 import { t } from '../data/i18n';
 import { AnimatedNumber } from './AnimatedNumber';
-import { HardwareThumb } from './HardwareThumb';
 import { ComponentVisualKind } from '../utils/hardwareVisuals';
 
 interface Props {
@@ -481,16 +480,29 @@ export const BuilderView: React.FC<Props> = ({
                     <div
                       key={item.id}
                       onClick={() => handleSelectGpu(item.id)}
-                      className={`w-full text-left p-2 rounded-2xl border transition cursor-pointer flex items-center gap-2.5 ${
+                      className={`w-full text-left px-3 py-2.5 rounded-2xl border transition cursor-pointer flex items-center gap-2.5 ${
                         active
-                          ? 'bg-emerald-500/15 border-emerald-400/70'
-                          : 'bg-black/30 border-white/10 hover:border-white/25 hover:bg-white/[0.04]'
+                          ? 'bg-white text-black border-white'
+                          : 'bg-black/25 border-white/[0.07] hover:border-white/30 hover:bg-white/[0.04]'
                       }`}
                     >
-                      <HardwareThumb gpu={item} size="sm" showTag={false} />
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: active
+                            ? '#000000'
+                            : item.brand === 'NVIDIA'
+                            ? '#10B981'
+                            : item.brand === 'AMD'
+                            ? '#F43F5E'
+                            : '#38BDF8',
+                        }}
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-xs text-white truncate">{item.name}</span>
+                          <span className={`font-medium text-xs truncate ${active ? 'text-black' : 'text-white'}`}>
+                            {item.name}
+                          </span>
                           <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                             {editingPriceId === item.id ? (
                               <div className="flex items-center gap-1">
@@ -499,12 +511,12 @@ export const BuilderView: React.FC<Props> = ({
                                   value={priceDraft}
                                   onChange={(e) => setPriceDraft(e.target.value)}
                                   onKeyDown={(e) => e.key === 'Enter' && savePriceOverride(item.id)}
-                                  className="w-16 px-1.5 py-0.5 rounded bg-black border border-emerald-400 text-xs font-mono text-white"
+                                  className="w-16 px-1.5 py-0.5 rounded bg-black border border-white text-xs font-mono text-white"
                                   autoFocus
                                 />
                                 <button
                                   onClick={() => savePriceOverride(item.id)}
-                                  className="p-0.5 rounded bg-emerald-500 text-black cursor-pointer"
+                                  className="p-0.5 rounded bg-white text-black cursor-pointer"
                                 >
                                   <Check className="w-3 h-3" />
                                 </button>
@@ -512,8 +524,8 @@ export const BuilderView: React.FC<Props> = ({
                             ) : (
                               <>
                                 <span
-                                  className={`font-mono text-xs font-bold ${
-                                    hasOverride ? 'text-amber-300' : 'text-emerald-300'
+                                  className={`font-mono text-xs font-semibold ${
+                                    active ? 'text-black' : hasOverride ? 'text-amber-300' : 'text-white'
                                   }`}
                                 >
                                   {formatPrice(price, currency)}
@@ -521,7 +533,9 @@ export const BuilderView: React.FC<Props> = ({
                                 <button
                                   title={isRu ? 'Своя цена ($)' : 'Set Custom Price ($)'}
                                   onClick={() => startPriceEdit(item.id, price)}
-                                  className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+                                  className={`p-1 rounded cursor-pointer ${
+                                    active ? 'hover:bg-black/10 text-black/60' : 'hover:bg-white/10 text-slate-400 hover:text-white'
+                                  }`}
                                 >
                                   <Pencil className="w-3 h-3" />
                                 </button>
@@ -529,11 +543,13 @@ export const BuilderView: React.FC<Props> = ({
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center justify-between mt-1 text-[10px] text-slate-400">
+                        <div className={`flex items-center justify-between mt-1 text-[10px] ${active ? 'text-black/65' : 'text-slate-400'}`}>
                           <span className="truncate">
                             {item.vramGb}GB {item.vramType} • {item.tdpW}W
                           </span>
-                          <span className="font-mono text-cyan-300 shrink-0">{item.rasterScore}/1000</span>
+                          <span className={`font-mono shrink-0 ${active ? 'text-black/80 font-semibold' : 'text-slate-300'}`}>
+                            {item.rasterScore}/1000
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -621,16 +637,27 @@ export const BuilderView: React.FC<Props> = ({
                     <div
                       key={item.id}
                       onClick={() => handleSelectCpu(item.id)}
-                      className={`w-full text-left p-2 rounded-2xl border transition cursor-pointer flex items-center gap-2.5 ${
+                      className={`w-full text-left px-3 py-2.5 rounded-2xl border transition cursor-pointer flex items-center gap-2.5 ${
                         active
-                          ? 'bg-emerald-500/15 border-emerald-400/70'
-                          : 'bg-black/30 border-white/10 hover:border-white/25 hover:bg-white/[0.04]'
+                          ? 'bg-white text-black border-white'
+                          : 'bg-black/25 border-white/[0.07] hover:border-white/30 hover:bg-white/[0.04]'
                       }`}
                     >
-                      <HardwareThumb cpu={item} size="sm" showTag={false} />
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: active
+                            ? '#000000'
+                            : item.brand === 'Intel'
+                            ? '#38BDF8'
+                            : '#F43F5E',
+                        }}
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-xs text-white truncate">{item.name}</span>
+                          <span className={`font-medium text-xs truncate ${active ? 'text-black' : 'text-white'}`}>
+                            {item.name}
+                          </span>
                           <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                             {editingPriceId === item.id ? (
                               <div className="flex items-center gap-1">
@@ -639,12 +666,12 @@ export const BuilderView: React.FC<Props> = ({
                                   value={priceDraft}
                                   onChange={(e) => setPriceDraft(e.target.value)}
                                   onKeyDown={(e) => e.key === 'Enter' && savePriceOverride(item.id)}
-                                  className="w-16 px-1.5 py-0.5 rounded bg-black border border-emerald-400 text-xs font-mono text-white"
+                                  className="w-16 px-1.5 py-0.5 rounded bg-black border border-white text-xs font-mono text-white"
                                   autoFocus
                                 />
                                 <button
                                   onClick={() => savePriceOverride(item.id)}
-                                  className="p-0.5 rounded bg-emerald-500 text-black cursor-pointer"
+                                  className="p-0.5 rounded bg-white text-black cursor-pointer"
                                 >
                                   <Check className="w-3 h-3" />
                                 </button>
@@ -652,8 +679,8 @@ export const BuilderView: React.FC<Props> = ({
                             ) : (
                               <>
                                 <span
-                                  className={`font-mono text-xs font-bold ${
-                                    hasOverride ? 'text-amber-300' : 'text-emerald-300'
+                                  className={`font-mono text-xs font-semibold ${
+                                    active ? 'text-black' : hasOverride ? 'text-amber-300' : 'text-white'
                                   }`}
                                 >
                                   {formatPrice(price, currency)}
@@ -661,7 +688,9 @@ export const BuilderView: React.FC<Props> = ({
                                 <button
                                   title={isRu ? 'Своя цена ($)' : 'Set Custom Price ($)'}
                                   onClick={() => startPriceEdit(item.id, price)}
-                                  className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+                                  className={`p-1 rounded cursor-pointer ${
+                                    active ? 'hover:bg-black/10 text-black/60' : 'hover:bg-white/10 text-slate-400 hover:text-white'
+                                  }`}
                                 >
                                   <Pencil className="w-3 h-3" />
                                 </button>
@@ -669,11 +698,13 @@ export const BuilderView: React.FC<Props> = ({
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center justify-between mt-1 text-[10px] text-slate-400">
+                        <div className={`flex items-center justify-between mt-1 text-[10px] ${active ? 'text-black/65' : 'text-slate-400'}`}>
                           <span className="truncate">
                             {item.socket} • {item.cores}C/{item.threads}T • {item.boostGhz}GHz
                           </span>
-                          <span className="font-mono text-cyan-300 shrink-0">{item.gamingScore}/1000</span>
+                          <span className={`font-mono shrink-0 ${active ? 'text-black/80 font-semibold' : 'text-slate-300'}`}>
+                            {item.gamingScore}/1000
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -1389,7 +1420,6 @@ interface PartSlotProps {
 
 const PartSlotCard: React.FC<PartSlotProps> = ({
   icon,
-  visualKind,
   onInspect3d,
   label,
   name,
@@ -1409,9 +1439,8 @@ const PartSlotCard: React.FC<PartSlotProps> = ({
   extraControls,
   children,
 }) => (
-  <div className="p-3.5 rounded-2xl bg-black/35 border border-white/10 hover:border-white/25 transition flex flex-col justify-between">
+  <div className="p-3.5 rounded-2xl bg-black/30 border border-white/[0.08] hover:border-white/25 transition flex flex-col justify-between">
     <div className="flex items-start gap-3">
-      {visualKind && <HardwareThumb componentKind={visualKind} size="sm" showTag={false} />}
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2 mb-1">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
@@ -1420,7 +1449,7 @@ const PartSlotCard: React.FC<PartSlotProps> = ({
           </span>
           {extraControls}
         </div>
-        <div className="font-semibold text-xs text-white leading-snug">{name}</div>
+        <div className="font-medium text-xs text-white leading-snug">{name}</div>
         <div className="text-[10px] text-slate-400 mt-1">{meta}</div>
       </div>
     </div>
@@ -1464,21 +1493,21 @@ const PartSlotCard: React.FC<PartSlotProps> = ({
         {onInspect3d && (
           <button
             onClick={onInspect3d}
-            title={lang === 'ru' ? 'Разобрать 3D модель' : 'Inspect 3D Model'}
-            className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/35 transition cursor-pointer"
+            title={lang === 'ru' ? 'Смотреть 3D модель' : 'Inspect 3D Model'}
+            className="px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold bg-white/[0.07] hover:bg-white/15 text-white border border-white/15 transition cursor-pointer"
           >
             3D
           </button>
         )}
         <button
           onClick={onToggleEdit}
-          className="px-2.5 py-1 rounded-lg text-[10px] font-medium bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+          className="px-3 py-1 rounded-full text-[10px] font-medium bg-white/[0.07] hover:bg-white/15 text-white transition cursor-pointer"
         >
           {t(lang, 'overrideBtn')}
         </button>
         <button
           onClick={onOpenStore}
-          className="px-2.5 py-1 rounded-lg text-[10px] font-medium bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 transition cursor-pointer flex items-center gap-1"
+          className="px-3 py-1 rounded-full text-[10px] font-medium bg-white text-black hover:bg-slate-200 transition cursor-pointer flex items-center gap-1"
         >
           <ShoppingCart className="w-3 h-3" />
           {lang === 'ru' ? 'Цены' : 'Buy'}

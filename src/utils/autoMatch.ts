@@ -14,7 +14,7 @@ export const DEFAULT_PREFS: UserPreferences = {
   kwhCostUsd: 0.14,
   dailyHours: 4,
   xboxTheme: 'obsidian-pro',
-  accentHex: '#10B981',
+  accentHex: '#FFFFFF',
   floatIntensity: 'smooth',
   tileScale: 1.0,
   customPricesUsd: {},
@@ -267,46 +267,139 @@ export function analyzeBuild(
 
 export type AdvisorGoal = 'gaming' | 'esports' | 'workstation' | 'budget-xeon';
 
+/**
+ * Budget-aware build assembler: scales Motherboard, RAM, SSD, PSU, Cooler & Case
+ * realistically for the target budget instead of overspending on flagship accessories.
+ */
+export function buildBudgetAwareRig(
+  cpu: Cpu,
+  gpu: Gpu,
+  targetBudgetUsd: number,
+  prefs: UserPreferences = DEFAULT_PREFS,
+  name = 'AI Smart Rig'
+): PcBuild {
+  const compatibleMobos = MOTHERBOARDS.filter((m) => m.socket === cpu.socket)
+    .sort((a, b) => resolvePartPriceUsd(a, prefs) - resolvePartPriceUsd(b, prefs));
+
+  const mobo =
+    targetBudgetUsd >= 3200
+      ? compatibleMobos[compatibleMobos.length - 1]
+      : targetBudgetUsd >= 1900
+      ? compatibleMobos[Math.min(compatibleMobos.length - 1, Math.max(0, compatibleMobos.length - 2))]
+      : compatibleMobos[0] || MOTHERBOARDS[0];
+
+  const compatibleRam = RAM_KITS.filter((r) => r.memoryType === mobo.memoryType)
+    .sort((a, b) => resolvePartPriceUsd(a, prefs) - resolvePartPriceUsd(b, prefs));
+
+  const ram =
+    targetBudgetUsd >= 3800
+      ? compatibleRam.find((r) => r.capacityGb >= 64) || compatibleRam[compatibleRam.length - 1]
+      : targetBudgetUsd >= 1500
+      ? compatibleRam.find((r) => r.capacityGb >= 32) || compatibleRam[compatibleRam.length - 1]
+      : compatibleRam[0] || RAM_KITS[0];
+
+  const systemTdp = cpu.tdpW + gpu.tdpW + 90;
+  const targetWatts = Math.ceil((systemTdp * 1.42) / 50) * 50;
+  const needsAtx31 = (gpu.series === 'RTX 50 Series' && gpu.tdpW >= 250) || gpu.tdpW >= 320;
+  const sortedPsus = [...PSUS].sort((a, b) => resolvePartPriceUsd(a, prefs) - resolvePartPriceUsd(b, prefs));
+  const psu =
+    sortedPsus.find((p) => p.wattage >= targetWatts && (!needsAtx31 || p.atx31)) ||
+    sortedPsus.find((p) => p.wattage >= targetWatts) ||
+    sortedPsus[sortedPsus.length - 1];
+
+  const sortedCoolers = [...COOLERS].sort((a, b) => resolvePartPriceUsd(a, prefs) - resolvePartPriceUsd(b, prefs));
+  const minCoolerTdp = Math.max(cpu.tdpW * 1.25, targetBudgetUsd >= 2800 ? 260 : 110);
+  const cooler =
+    sortedCoolers.find((c) => c.maxTdpW >= minCoolerTdp) ||
+    sortedCoolers[sortedCoolers.length - 1];
+
+  let ssd = SSDS.find((s) => s.id === 'ssd-512-p3')!;
+  if (mobo.m2Slots === 0) {
+    ssd = SSDS.find((s) => s.interfaceType === 'SATA III')!;
+  } else if (targetBudgetUsd >= 4200 && mobo.pcieGen >= 5) {
+    ssd = SSDS.find((s) => s.id === 'ssd-4tb-p5')!;
+  } else if (targetBudgetUsd >= 2500) {
+    ssd = SSDS.find((s) => s.id === 'ssd-2tb-p4')!;
+  } else if (targetBudgetUsd >= 1150) {
+    ssd = SSDS.find((s) => s.id === 'ssd-1tb-p4')!;
+  } else if (targetBudgetUsd < 580) {
+    ssd = SSDS.find((s) => s.id === 'ssd-512-sata')!;
+  }
+
+  const pcCase =
+    targetBudgetUsd >= 3600 || mobo.formFactor === 'E-ATX'
+      ? CASES[0]
+      : targetBudgetUsd >= 2000
+      ? CASES[1]
+      : targetBudgetUsd >= 950
+      ? CASES[2]
+      : CASES[3];
+
+  return {
+    id: `build-${Date.now()}-${Math.floor(Math.random() * 9999)}`,
+    name,
+    cpuId: cpu.id,
+    gpuId: gpu.id,
+    motherboardId: mobo.id,
+    ramId: ram.id,
+    psuId: psu.id,
+    coolerId: cooler.id,
+    ssdId: ssd.id,
+    ssdCount: 1,
+    caseId: pcCase.id,
+    createdAt: new Date().toISOString(),
+  };
+}
+
 export function recommendBuildByBudget(
   budgetUsd: number,
   goal: AdvisorGoal,
   prefs: UserPreferences = DEFAULT_PREFS
 ): PcBuild {
-  const candidates: { build: PcBuild; score: number }[] = [];
+  const candidates: { build: PcBuild; score: number; total: number }[] = [];
 
   const cpuPool =
     goal === 'budget-xeon'
-      ? CPUS.filter((c) => c.family.includes('Xeon') || c.family.includes('Athlon') || c.priceUsd <= 160)
-      : CPUS;
+      ? CPUS.filter((c) => c.family.includes('Xeon') || c.family.includes('Athlon') || resolvePartPriceUsd(c, prefs) <= 180)
+      : CPUS.filter((c) => c.year >= (budgetUsd < 750 ? 2014 : 2019));
+
+  const gpuPool = GPUS.filter((g) => g.year >= (budgetUsd < 750 ? 2016 : 2020));
 
   for (const cpu of cpuPool) {
-    for (const gpu of GPUS) {
-      const cpuP = resolvePartPriceUsd(cpu, prefs);
+    const cpuP = resolvePartPriceUsd(cpu, prefs);
+    if (cpuP > budgetUsd * 0.48) continue;
+
+    for (const gpu of gpuPool) {
       const gpuP = resolvePartPriceUsd(gpu, prefs);
-      if (cpuP + gpuP > budgetUsd * 0.92) continue;
-      const b = autoMatchBuild(cpu.id, gpu.id, `AI Smart ${goal.toUpperCase()} ($${budgetUsd})`);
+      if (cpuP + gpuP > budgetUsd * 0.85) continue;
+
+      const b = buildBudgetAwareRig(cpu, gpu, budgetUsd, prefs, `AI Smart ${goal.toUpperCase()} ($${budgetUsd})`);
       const analysis = analyzeBuild(b, prefs);
-      if (analysis.totalPriceUsd > budgetUsd * 1.06) continue;
+      if (analysis.totalPriceUsd > budgetUsd * 1.07) continue;
 
       let perfScore = 0;
       if (goal === 'gaming') {
-        perfScore = gpu.rasterScore * 0.68 + cpu.gamingScore * 0.32 - analysis.bottleneckPct * 2.5;
+        perfScore = gpu.rasterScore * 0.68 + cpu.gamingScore * 0.30 + (gpu.vramGb >= 12 ? 32 : 0) - analysis.bottleneckPct * 2.2;
       } else if (goal === 'esports') {
-        perfScore = cpu.gamingScore * 0.55 + gpu.rasterScore * 0.45 - analysis.bottleneckPct * 2;
+        perfScore = cpu.gamingScore * 0.56 + (cpu.hasX3D ? 90 : 0) + gpu.rasterScore * 0.44 - analysis.bottleneckPct * 2.0;
       } else if (goal === 'workstation') {
-        perfScore = cpu.productivityScore * 0.52 + (gpu.blenderScore / 15.8) * 0.48;
+        perfScore = cpu.productivityScore * 0.50 + (gpu.blenderScore / 15.8) * 0.40 + gpu.vramGb * 14;
       } else {
         perfScore =
-          (gpu.rasterScore * 0.55 + cpu.gamingScore * 0.3 + cpu.productivityScore * 0.15) *
-          (1000 / Math.max(300, analysis.totalPriceUsd));
+          (gpu.rasterScore * 0.58 + cpu.gamingScore * 0.28 + cpu.productivityScore * 0.14) *
+          (900 / Math.max(280, analysis.totalPriceUsd));
       }
 
-      candidates.push({ build: b, score: perfScore });
+      // Gently prefer spending close to target budget without going over
+      const underUtilPenalty = Math.max(0, (budgetUsd - analysis.totalPriceUsd) / Math.max(100, budgetUsd)) * 120;
+      candidates.push({ build: b, score: perfScore - underUtilPenalty, total: analysis.totalPriceUsd });
     }
   }
 
   if (candidates.length === 0) {
-    return autoMatchBuild('athlon-3000g', 'rx-570-4', 'Ultra-Budget Starter');
+    const ultraCpu = CPUS.find((c) => c.id === 'xeon-e5-2680v4') || CPUS[CPUS.length - 1];
+    const ultraGpu = GPUS.find((g) => g.id === 'rx-580-8') || GPUS[GPUS.length - 1];
+    return buildBudgetAwareRig(ultraCpu, ultraGpu, budgetUsd, prefs, `Starter ($${budgetUsd})`);
   }
 
   candidates.sort((a, b) => b.score - a.score);

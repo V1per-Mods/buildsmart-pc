@@ -1,9 +1,9 @@
 import { CPUS } from '../data/cpus';
 import { GPUS } from '../data/gpus';
 import { GAMES, ResolutionOption, calculateGameFps } from '../data/games';
-import { resolvePartPriceUsd } from '../data/currencies';
+import { formatPrice, resolvePartPriceUsd } from '../data/currencies';
 import { Cpu, Gpu, PcBuild, UserPreferences } from '../types/hardware';
-import { BuildAnalysis, analyzeBuild, autoMatchBuild } from './autoMatch';
+import { BuildAnalysis, analyzeBuild, buildBudgetAwareRig } from './autoMatch';
 
 export interface ResolutionBottleneck {
   res: ResolutionOption;
@@ -304,80 +304,207 @@ export interface AiArchitectResult {
   reasoningEn: string;
   estimatedAvgFps: number;
   targetRes: ResolutionOption;
+  evaluatedPairs: number;
 }
 
-// Natural-language AI PC Architect: parses Russian & English prompts and optimizes across all 80+ CPUs & 90+ GPUs!
+export interface AiChatReply {
+  id: string;
+  role: 'assistant';
+  titleRu: string;
+  titleEn: string;
+  textRu: string;
+  textEn: string;
+  metrics?: { label: string; value: string }[];
+  suggestedBuild?: PcBuild;
+  suggestedBuildCostUsd?: number;
+}
+
+function normalizeToken(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, ' ').trim();
+}
+
+function findMentionedGpus(query: string): Gpu[] {
+  const q = normalizeToken(query);
+  const hits: { gpu: Gpu; score: number }[] = [];
+  for (const gpu of GPUS) {
+    const short = normalizeToken(
+      gpu.name
+        .replace(/nvidia geforce|amd radeon|intel|founders edition|limited edition|\d+gb|hbm2?/gi, '')
+    );
+    if (short.length >= 4 && q.includes(short)) {
+      hits.push({ gpu, score: short.length });
+    }
+  }
+  hits.sort((a, b) => b.score - a.score);
+  const unique: Gpu[] = [];
+  for (const h of hits) {
+    if (!unique.some((u) => u.id === h.gpu.id)) unique.push(h.gpu);
+  }
+  return unique.slice(0, 2);
+}
+
+function findMentionedCpus(query: string): Cpu[] {
+  const q = normalizeToken(query);
+  const hits: { cpu: Cpu; score: number }[] = [];
+  for (const cpu of CPUS) {
+    const short = normalizeToken(
+      cpu.name
+        .replace(/amd ryzen \d|intel core|intel|amd|\(\d+c.*?\)|black edition/gi, '')
+    );
+    if (short.length >= 4 && q.includes(short)) {
+      hits.push({ cpu, score: short.length });
+    }
+  }
+  hits.sort((a, b) => b.score - a.score);
+  const unique: Cpu[] = [];
+  for (const h of hits) {
+    if (!unique.some((u) => u.id === h.cpu.id)) unique.push(h.cpu);
+  }
+  return unique.slice(0, 2);
+}
+
+// Natural-language AI PC Architect: evaluates ALL compatible CPUs & GPUs with budget-aware component scaling!
 export function aiNaturalLanguageArchitect(
   promptText: string,
   prefs: UserPreferences
 ): AiArchitectResult {
   const q = promptText.toLowerCase();
 
-  // Extract budget (supports "$2000", "2000$", "2000 usd", "80000 грн", "80000 uah", "1500€", "1500")
-  let budgetUsd = 1800;
-  const uahMatch = q.match(/(\d[\d\s.,]{2,})\s*(грн|uah|₴)/i);
-  const eurMatch = q.match(/(\d[\d\s.,]{2,})\s*(€|eur|евро)/i);
-  const usdMatch = q.match(/(?:\$|usd)\s*(\d[\d\s.,]{2,})|(\d[\d\s.,]{2,})\s*(?:\$|usd|бакс|долл)/i);
-  const plainNum = q.match(/\b(\d{3,6})\b/);
+  // Extract budget (supports "$1200", "$1,200", "2000$", "2.5k$", "80 000 грн", "35000 uah", "1500€", "1500")
+  let budgetUsd = 1600;
+  const numPat = '(?:\\d{1,3}(?:[\\s,]\\d{3})+|\\d+(?:[.,]\\d+)?)';
+  const uahMatch = q.match(new RegExp(`(${numPat})\\s*(k|к)?\\s*(?:грн|uah|₴)`, 'i'));
+  const eurMatch = q.match(new RegExp(`(?:€|eur)\\s*(${numPat})(k|к)?|(${numPat})\\s*(k|к)?\\s*(?:€|eur|евро)`, 'i'));
+  const usdMatch = q.match(new RegExp(`(?:\\$|usd)\\s*(${numPat})(k|к)?|(${numPat})\\s*(k|к)?\\s*(?:\\$|usd|бакс|долл)`, 'i'));
+  const plainNum = q.match(/\b(\d{3,6})\b(?!p\b|hz\b|gb\b|tb\b|w\b)/i);
+
+  const parseVal = (raw: string, hasK?: string) => {
+    const cleaned = Number(raw.replace(/\s+/g, '').replace(',', '.'));
+    return hasK ? Math.round(cleaned * 1000) : Math.round(cleaned);
+  };
 
   if (uahMatch) {
-    budgetUsd = Math.round(Number(uahMatch[1].replace(/[\s,]/g, '')) / 45.22);
+    budgetUsd = Math.round(parseVal(uahMatch[1], uahMatch[2]) / 45.22);
   } else if (eurMatch) {
-    budgetUsd = Math.round(Number(eurMatch[1].replace(/[\s,]/g, '')) * 1.07);
+    const num = eurMatch[1] || eurMatch[3];
+    const k = eurMatch[2] || eurMatch[4];
+    budgetUsd = Math.round(parseVal(num, k) * 1.07);
   } else if (usdMatch) {
-    budgetUsd = Math.round(Number((usdMatch[1] || usdMatch[2]).replace(/[\s,]/g, '')));
+    const num = usdMatch[1] || usdMatch[3];
+    const k = usdMatch[2] || usdMatch[4];
+    budgetUsd = parseVal(num, k);
   } else if (plainNum) {
     const val = Number(plainNum[1]);
     budgetUsd = val > 12000 ? Math.round(val / 45.22) : val;
+  } else if (/ультра|флагман|максим|без компромисс|no compromise|flagship|4k|8k/i.test(q)) {
+    budgetUsd = 4800;
+  } else if (/бюджет|дешев|недорог|xeon|зеон|athlon|budget|cheap/i.test(q)) {
+    budgetUsd = 650;
   }
-  budgetUsd = Math.max(320, Math.min(12000, budgetUsd));
+  budgetUsd = Math.max(350, Math.min(12000, budgetUsd));
 
   // Detect resolution & workload focus
   const targetRes: ResolutionOption =
-    q.includes('8k') ? '8K' : q.includes('4k') || q.includes('2160') ? '4K' : q.includes('1080') || q.includes('fhd') || q.includes('cs2') || q.includes('valorant') ? '1080p' : '1440p';
+    q.includes('8k')
+      ? '8K'
+      : q.includes('4k') || q.includes('2160')
+      ? '4K'
+      : q.includes('1080') || q.includes('fhd') || q.includes('cs2') || q.includes('valorant') || budgetUsd < 1000
+      ? '1080p'
+      : '1440p';
 
-  const wantsAi = /llm|нейросет|ai|ии|stable diffusion|flux|обучен|cuda|blender|3d|рендер/i.test(q);
-  const wantsEsports = /cs2|cs 2|valorant|tarkov|тарков|rust|раст|киберспорт|esport|dota|дота|fps/i.test(q);
-  const wantsXeon = /xeon|зеон|дешев|бюджет|антикриз|экономи/i.test(q) || budgetUsd <= 650;
-  const preferNvidia = /nvidia|нвидиа|rtx|dlss|cuda|fe\b/i.test(q);
-  const preferAmd = /radeon|amd gpu|rx\s?\d/i.test(q);
-  const preferIntelGpu = /intel arc|b580|arc/i.test(q);
+  const wantsAi = /llm|нейросет|ai\b|ии\b|stable diffusion|flux|обучен|cuda|blender|3d|рендер|монтаж|workstation|qwen|llama/i.test(q);
+  const wantsEsports = /cs2|cs 2|valorant|tarkov|тарков|rust|раст|киберспорт|esport|dota|дота|fortnite|apex|240|360/i.test(q);
+  const wantsXeon = /xeon|зеон|x99|антикриз/i.test(q) || budgetUsd <= 560;
+  const preferNvidia = /nvidia|нвидиа|rtx|gtx|dlss|cuda|\bfe\b/i.test(q);
+  const preferAmdGpu = /radeon|amd gpu|rx\s?\d|rdna/i.test(q);
+  const preferIntelGpu = /intel arc|\bb580\b|\bb570\b|\barc\b/i.test(q);
+  const preferIntelCpu = /intel cpu|core ultra|\bi[3579]\b|xeon/i.test(q);
+  const preferAmdCpu = /ryzen|x3d|am5|am4|threadripper|athlon/i.test(q);
 
-  const cpuPool: Cpu[] = wantsXeon
-    ? CPUS.filter((x) => x.priceUsd <= 160)
-    : CPUS.filter((x) => x.year >= 2020 || x.hasX3D || x.isBudgetLegend);
-
-  const gpuPool: Gpu[] = GPUS.filter((x) => {
-    if (preferNvidia && x.brand !== 'NVIDIA') return false;
-    if (preferAmd && x.brand !== 'AMD') return false;
-    if (preferIntelGpu && x.brand !== 'Intel') return false;
-    return x.year >= (budgetUsd <= 600 ? 2016 : 2022);
+  // Full candidate pools — NEVER slice flagship-first! Filter strictly by affordability & brand preference.
+  let cpuPool: Cpu[] = CPUS.filter((x) => {
+    const p = resolvePartPriceUsd(x, prefs);
+    if (p > budgetUsd * 0.48) return false;
+    if (wantsXeon && !(x.family.includes('Xeon') || x.family.includes('Athlon') || p <= 140)) return false;
+    if (preferIntelCpu && x.brand !== 'Intel') return false;
+    if (preferAmdCpu && x.brand !== 'AMD') return false;
+    return budgetUsd <= 750 ? true : x.year >= 2019 || Boolean(x.hasX3D);
   });
+  if (cpuPool.length === 0) {
+    cpuPool = CPUS.filter((x) => resolvePartPriceUsd(x, prefs) <= budgetUsd * 0.55);
+  }
+  if (cpuPool.length === 0) cpuPool = [CPUS[CPUS.length - 1]];
 
-  let bestBuild = autoMatchBuild('r7-9800x3d', 'rx-9070-xt', `AI Architect ($${budgetUsd})`);
+  let gpuPool: Gpu[] = GPUS.filter((x) => {
+    const p = resolvePartPriceUsd(x, prefs);
+    if (p > budgetUsd * 0.68) return false;
+    if (preferNvidia && x.brand !== 'NVIDIA') return false;
+    if (preferAmdGpu && x.brand !== 'AMD') return false;
+    if (preferIntelGpu && x.brand !== 'Intel') return false;
+    return budgetUsd <= 800 ? x.year >= 2016 : x.year >= 2020;
+  });
+  if (gpuPool.length === 0) {
+    gpuPool = GPUS.filter((x) => resolvePartPriceUsd(x, prefs) <= budgetUsd * 0.72);
+  }
+  if (gpuPool.length === 0) gpuPool = [GPUS[GPUS.length - 1]];
+
+  let bestBuild: PcBuild | null = null;
   let bestScore = -1e9;
+  let evaluatedPairs = 0;
 
-  // Evaluate balanced top candidates quickly
-  const topCpus = cpuPool.filter((x) => resolvePartPriceUsd(x, prefs) < budgetUsd * 0.48).slice(0, 22);
-  const topGpus = gpuPool.filter((x) => resolvePartPriceUsd(x, prefs) < budgetUsd * 0.68).slice(0, 26);
+  for (const cpu of cpuPool) {
+    const cpuP = resolvePartPriceUsd(cpu, prefs);
+    for (const gpu of gpuPool) {
+      const gpuP = resolvePartPriceUsd(gpu, prefs);
+      if (cpuP + gpuP > budgetUsd * 0.86) continue;
 
-  for (const cpu of topCpus) {
-    for (const gpu of topGpus) {
-      if (resolvePartPriceUsd(cpu, prefs) + resolvePartPriceUsd(gpu, prefs) > budgetUsd * 0.90) continue;
-      const b = autoMatchBuild(cpu.id, gpu.id, `AI Architect ${targetRes} ($${budgetUsd})`);
+      evaluatedPairs++;
+      const b = buildBudgetAwareRig(cpu, gpu, budgetUsd, prefs, `AI Architect ${targetRes} ($${budgetUsd})`);
       const a = analyzeBuild(b, prefs);
-      if (a.totalPriceUsd > budgetUsd * 1.07) continue;
+
+      // Allow tight +8% tolerance, or fallback tracking if everything is slightly over
+      if (a.totalPriceUsd > budgetUsd * 1.08) continue;
 
       let score = 0;
       if (wantsAi) {
-        score = gpu.vramGb * 28 + gpu.aiTops * 0.25 + (gpu.brand === 'NVIDIA' ? 180 : 0) + cpu.productivityScore * 0.55;
+        score =
+          gpu.vramGb * 32 +
+          gpu.aiTops * 0.24 +
+          (gpu.brand === 'NVIDIA' ? 190 : 0) +
+          cpu.productivityScore * 0.52 +
+          (gpu.vramGb >= 24 ? 140 : gpu.vramGb >= 16 ? 70 : 0);
       } else if (wantsEsports) {
-        score = cpu.gamingScore * 0.60 + (cpu.hasX3D ? 110 : 0) + gpu.rasterScore * 0.45 - a.bottleneckPct * 3;
+        score =
+          cpu.gamingScore * 0.60 +
+          (cpu.hasX3D ? 115 : 0) +
+          gpu.rasterScore * 0.44 -
+          a.bottleneckPct * 2.8;
+      } else if (targetRes === '4K' || targetRes === '8K') {
+        score =
+          gpu.rasterScore * 0.74 +
+          gpu.rtScore * 0.16 +
+          cpu.gamingScore * 0.22 +
+          (gpu.vramGb >= 16 ? 70 : -45) -
+          a.bottleneckPct * 1.8;
       } else {
-        score = gpu.rasterScore * 0.66 + gpu.rtScore * 0.14 + cpu.gamingScore * 0.28 + (gpu.vramGb >= 16 ? 45 : 0) - a.bottleneckPct * 2.5;
+        score =
+          gpu.rasterScore * 0.65 +
+          gpu.rtScore * 0.14 +
+          cpu.gamingScore * 0.30 +
+          (gpu.vramGb >= 12 ? 38 : 0) +
+          (gpu.vramGb >= 16 ? 24 : 0) -
+          a.bottleneckPct * 2.4;
       }
-      // Reward utilizing the budget effectively without overspending
-      score -= Math.abs(budgetUsd - a.totalPriceUsd) * 0.12;
+
+      // Strongly encourage using 85%–102% of target budget so we don't under-spec
+      const budgetRatio = a.totalPriceUsd / Math.max(300, budgetUsd);
+      if (budgetRatio < 0.80) {
+        score -= (0.80 - budgetRatio) * 320;
+      }
+      if (budgetRatio > 1.0) {
+        score -= (budgetRatio - 1.0) * 400;
+      }
 
       if (score > bestScore) {
         bestScore = score;
@@ -386,29 +513,38 @@ export function aiNaturalLanguageArchitect(
     }
   }
 
+  // Fallback if budget is ultra-tight: pick cheapest valid Xeon/AM4 combo near budget
+  if (!bestBuild) {
+    const cheapestCpu = [...cpuPool].sort((a, b) => resolvePartPriceUsd(a, prefs) - resolvePartPriceUsd(b, prefs))[0];
+    const cheapestGpu = [...gpuPool].sort((a, b) => resolvePartPriceUsd(a, prefs) - resolvePartPriceUsd(b, prefs))[0];
+    bestBuild = buildBudgetAwareRig(cheapestCpu, cheapestGpu, budgetUsd, prefs, `AI Architect ($${budgetUsd})`);
+  }
+
   const finalAnalysis = analyzeBuild(bestBuild, prefs);
   const { cpu, gpu } = finalAnalysis.parts;
-  const sampleGame = wantsEsports ? GAMES[0] : GAMES.find((g) => g.id === 'cyberpunk') || GAMES[0];
+  const sampleGame = wantsEsports
+    ? GAMES.find((g) => g.id === 'cs2') || GAMES[0]
+    : GAMES.find((g) => g.id === 'cyberpunk') || GAMES[0];
   const estimatedAvgFps = calculateGameFps(sampleGame, gpu, cpu, targetRes, 'Ultra', 'Native').avgFps;
 
   const intentRu = wantsAi
-    ? `Локальный ИИ / 3D / CUDA • Бюджет ~$${budgetUsd}`
+    ? `Локальный ИИ / 3D / CUDA • Бюджет ${formatPrice(budgetUsd, prefs.currency)}`
     : wantsEsports
-    ? `Киберспорт / Высокий 1% Low (${targetRes}) • Бюджет ~$${budgetUsd}`
+    ? `Киберспорт & 1% Low (${targetRes}) • Бюджет ${formatPrice(budgetUsd, prefs.currency)}`
     : wantsXeon
-    ? `Ультра-выгодная бюджетная сборка • ~$${budgetUsd}`
-    : `Оптимальный гейминг ${targetRes} • Бюджет ~$${budgetUsd}`;
+    ? `Максимальная выгода / Xeon & AM4 • ${formatPrice(budgetUsd, prefs.currency)}`
+    : `Оптимальный гейминг ${targetRes} • ${formatPrice(budgetUsd, prefs.currency)}`;
 
   const intentEn = wantsAi
-    ? `Local AI / 3D / CUDA Workstation • ~$${budgetUsd}`
+    ? `Local AI / 3D / CUDA Workstation • ${formatPrice(budgetUsd, prefs.currency)}`
     : wantsEsports
-    ? `High-FPS Esports & 1% Low (${targetRes}) • ~$${budgetUsd}`
+    ? `High-FPS Esports & 1% Low (${targetRes}) • ${formatPrice(budgetUsd, prefs.currency)}`
     : wantsXeon
-    ? `Maximum Value Budget Rig • ~$${budgetUsd}`
-    : `Balanced ${targetRes} Gaming Rig • ~$${budgetUsd}`;
+    ? `Maximum Value Budget Rig • ${formatPrice(budgetUsd, prefs.currency)}`
+    : `Balanced ${targetRes} Gaming Rig • ${formatPrice(budgetUsd, prefs.currency)}`;
 
-  const reasoningRu = `ИИ проанализировал ${topCpus.length * topGpus.length} комбинаций в бюджете ~$${budgetUsd}. Выбрана связка ${cpu.name} (${cpu.cores}C/${cpu.threads}T${cpu.hasX3D ? ', 3D V-Cache' : ''}) + ${gpu.name} (${gpu.vramGb} GB ${gpu.vramType}): баланс системы ${finalAnalysis.balanceScore}/100, ожидаемая нагрузка ${finalAnalysis.estimatedWatts}W.`;
-  const reasoningEn = `AI evaluated ${topCpus.length * topGpus.length} combinations within ~$${budgetUsd}. Selected ${cpu.name} (${cpu.cores}C/${cpu.threads}T${cpu.hasX3D ? ', 3D V-Cache' : ''}) paired with ${gpu.name} (${gpu.vramGb} GB ${gpu.vramType}) — ${finalAnalysis.balanceScore}/100 balance score at ${finalAnalysis.estimatedWatts}W load.`;
+  const reasoningRu = `ИИ просчитал ${Math.max(1, evaluatedPairs)} связок и масштабировал все 8 комплектующих под бюджет ${formatPrice(budgetUsd, prefs.currency)}. Итог: ${formatPrice(finalAnalysis.totalPriceUsd, prefs.currency)} — ${cpu.name} (${cpu.cores}C/${cpu.threads}T${cpu.hasX3D ? ', 3D V-Cache' : ''}) + ${gpu.name} (${gpu.vramGb} GB ${gpu.vramType}), баланс ${finalAnalysis.balanceScore}/100, нагрузка ${finalAnalysis.estimatedWatts}W.`;
+  const reasoningEn = `Evaluated ${Math.max(1, evaluatedPairs)} CPU+GPU pairs and scaled all 8 parts to fit ${formatPrice(budgetUsd, prefs.currency)}. Final cost: ${formatPrice(finalAnalysis.totalPriceUsd, prefs.currency)} — ${cpu.name} (${cpu.cores}C/${cpu.threads}T${cpu.hasX3D ? ', 3D V-Cache' : ''}) + ${gpu.name} (${gpu.vramGb} GB ${gpu.vramType}), ${finalAnalysis.balanceScore}/100 balance at ${finalAnalysis.estimatedWatts}W.`;
 
   return {
     build: bestBuild,
@@ -419,5 +555,158 @@ export function aiNaturalLanguageArchitect(
     reasoningEn,
     estimatedAvgFps,
     targetRes,
+    evaluatedPairs: Math.max(1, evaluatedPairs),
+  };
+}
+
+/**
+ * Multi-turn Conversational AI Hardware Assistant:
+ * Handles comparisons (GPU vs GPU, CPU vs CPU), live game FPS lookup,
+ * active build audits (bottleneck / PSU / upgrades), AND budget build generation!
+ */
+export function answerAiHardwareChat(
+  message: string,
+  activeBuild: PcBuild,
+  prefs: UserPreferences
+): AiChatReply {
+  const q = message.toLowerCase();
+  const id = `ai-msg-${Date.now()}-${Math.floor(Math.random() * 9999)}`;
+  const activeAnalysis = analyzeBuild(activeBuild, prefs);
+  const activeDiag = computeSmartDiagnostics(activeAnalysis, prefs);
+
+  // 1. Detect Head-to-Head Comparison ("vs", "или", "лучше", "сравни", "compare")
+  const isCompareIntent = /\bvs\b|против|сравни|compare|или лучше|что лучше|better than/i.test(q);
+  const mentionedGpus = findMentionedGpus(message);
+  const mentionedCpus = findMentionedCpus(message);
+
+  if (isCompareIntent && mentionedGpus.length >= 2) {
+    const [a, b] = mentionedGpus;
+    const pA = resolvePartPriceUsd(a, prefs);
+    const pB = resolvePartPriceUsd(b, prefs);
+    const faster = a.rasterScore >= b.rasterScore ? a : b;
+    const slower = faster.id === a.id ? b : a;
+    const diffPct = Math.round(((faster.rasterScore / Math.max(1, slower.rasterScore)) - 1) * 100);
+    const valWinner = a.rasterScore / Math.max(1, pA) >= b.rasterScore / Math.max(1, pB) ? a : b;
+
+    return {
+      id,
+      role: 'assistant',
+      titleRu: `Сравнение: ${a.name} vs ${b.name}`,
+      titleEn: `Comparison: ${a.name} vs ${b.name}`,
+      textRu: `${faster.name} быстрее в растеризации на +${diffPct}% (индекс ${faster.rasterScore} против ${slower.rasterScore}, RT: ${faster.rtScore} vs ${slower.rtScore}). По соотношению цена/мощность выигрывает ${valWinner.name}.`,
+      textEn: `${faster.name} leads in rasterization by +${diffPct}% (score ${faster.rasterScore} vs ${slower.rasterScore}, RT: ${faster.rtScore} vs ${slower.rtScore}). Best performance-per-dollar winner: ${valWinner.name}.`,
+      metrics: [
+        { label: a.name.replace('NVIDIA GeForce ', '').replace('AMD Radeon ', ''), value: `${a.rasterScore} pts • ${a.vramGb}GB • ${formatPrice(pA, prefs.currency)}` },
+        { label: b.name.replace('NVIDIA GeForce ', '').replace('AMD Radeon ', ''), value: `${b.rasterScore} pts • ${b.vramGb}GB • ${formatPrice(pB, prefs.currency)}` },
+        { label: prefs.lang === 'ru' ? 'Лидер FPS' : 'Speed Winner', value: `+${diffPct}% (${faster.name.replace('NVIDIA GeForce ', '').replace('AMD Radeon ', '')})` },
+        { label: prefs.lang === 'ru' ? 'Выгоднее' : 'Value Winner', value: valWinner.name.replace('NVIDIA GeForce ', '').replace('AMD Radeon ', '') },
+      ],
+    };
+  }
+
+  if (isCompareIntent && mentionedCpus.length >= 2) {
+    const [a, b] = mentionedCpus;
+    const pA = resolvePartPriceUsd(a, prefs);
+    const pB = resolvePartPriceUsd(b, prefs);
+    const gameWin = a.gamingScore >= b.gamingScore ? a : b;
+    const prodWin = a.productivityScore >= b.productivityScore ? a : b;
+    const gameDiff = Math.round(((Math.max(a.gamingScore, b.gamingScore) / Math.max(1, Math.min(a.gamingScore, b.gamingScore))) - 1) * 100);
+    const prodDiff = Math.round(((Math.max(a.productivityScore, b.productivityScore) / Math.max(1, Math.min(a.productivityScore, b.productivityScore))) - 1) * 100);
+
+    return {
+      id,
+      role: 'assistant',
+      titleRu: `Сравнение CPU: ${a.name} vs ${b.name}`,
+      titleEn: `CPU Matchup: ${a.name} vs ${b.name}`,
+      textRu: `В играх впереди ${gameWin.name} (+${gameDiff}%), а в многопоточных задачах и рендере — ${prodWin.name} (+${prodDiff}%). Обратите внимание на сокеты: ${a.socket} и ${b.socket}.`,
+      textEn: `In gaming ${gameWin.name} leads by +${gameDiff}%, while ${prodWin.name} takes multi-core productivity by +${prodDiff}%. Sockets: ${a.socket} vs ${b.socket}.`,
+      metrics: [
+        { label: a.name, value: `Game ${a.gamingScore} • Work ${a.productivityScore} • ${formatPrice(pA, prefs.currency)}` },
+        { label: b.name, value: `Game ${b.gamingScore} • Work ${b.productivityScore} • ${formatPrice(pB, prefs.currency)}` },
+        { label: prefs.lang === 'ru' ? 'Для игр' : 'Gaming Leader', value: gameWin.name },
+        { label: prefs.lang === 'ru' ? 'Для работы' : 'Work Leader', value: prodWin.name },
+      ],
+    };
+  }
+
+  // 2. Detect Game FPS Inquiry on Active Rig ("сколько fps", "потянет ли", "fps in ...")
+  const isFpsIntent = /сколько fps|fps в|fps in|потянет|how many fps|performance in/i.test(q);
+  if (isFpsIntent) {
+    const matchedGames = GAMES.filter((gm) => {
+      const n = gm.name.toLowerCase();
+      return q.includes(gm.id) || q.includes(n) || (gm.id === 'tarkov' && /тарков|tarkov/i.test(q)) || (gm.id === 'cyberpunk' && /киберпанк|cyberpunk/i.test(q)) || (gm.id === 'stalker2' && /сталкер|stalker/i.test(q)) || (gm.id === 'cs2' && /кс|cs2|cs 2/i.test(q)) || (gm.id === 'gta6' && /гта|gta/i.test(q));
+    });
+    const targetGames = matchedGames.length > 0 ? matchedGames.slice(0, 3) : GAMES.slice(0, 4);
+    const { cpu, gpu, motherboard, ram } = activeAnalysis.parts;
+    const metrics = targetGames.map((gm) => {
+      const r1440 = calculateGameFps(gm, gpu, cpu, '1440p', 'Ultra', 'Native', {
+        ocPct: prefs.ocPct,
+        moboPcieGen: motherboard.pcieGen,
+        ramSpeedMhz: ram.speedMhz,
+      });
+      const r4k = calculateGameFps(gm, gpu, cpu, '4K', 'Ultra', 'Native', {
+        ocPct: prefs.ocPct,
+        moboPcieGen: motherboard.pcieGen,
+        ramSpeedMhz: ram.speedMhz,
+      });
+      return {
+        label: gm.name,
+        value: `1440p: ${r1440.avgFps} FPS (1% ${r1440.low1Fps}) • 4K: ${r4k.avgFps} FPS`,
+      };
+    });
+
+    return {
+      id,
+      role: 'assistant',
+      titleRu: `Прогноз FPS для вашей сборки (${cpu.name} + ${gpu.name})`,
+      titleEn: `Live FPS Forecast (${cpu.name} + ${gpu.name})`,
+      textRu: `Расчёт выполнен на Ultra (Native) с учётом ${gpu.vramGb} GB VRAM, шины PCIe ${motherboard.pcieGen}.0 и ${cpu.hasX3D ? '3D V-Cache' : 'архитектуры CPU'}. С апскейлером (${gpu.upscaler}) можно получить ещё +35–75% FPS.`,
+      textEn: `Calculated at Ultra Native factoring ${gpu.vramGb} GB VRAM, PCIe ${motherboard.pcieGen}.0 bandwidth, and ${cpu.hasX3D ? '3D V-Cache uplift' : 'CPU IPC'}. Enabling ${gpu.upscaler} adds +35–75% extra FPS.`,
+      metrics,
+    };
+  }
+
+  // 3. Detect Active Build Audit / Upgrade / Bottleneck / PSU Question
+  const isAuditIntent = /проверь|моя сборка|мою сборку|апгрейд|upgrade|ботлнек|bottleneck|хватит ли бп|блок питания|psu|power|температур|шум|llm|нейросет/i.test(q) && !/собери|build me|за\s+\$?\d|\$\d|грн|uah|бюджет/i.test(q);
+  if (isAuditIntent) {
+    const { cpu, gpu, psu } = activeAnalysis.parts;
+    const up = activeDiag.topUpgrade;
+    const bn1440 = activeDiag.resBottlenecks[1];
+    return {
+      id,
+      role: 'assistant',
+      titleRu: `Инженерный аудит: Grade ${activeDiag.overallGrade}`,
+      titleEn: `Build Audit: Grade ${activeDiag.overallGrade}`,
+      textRu: `Ваша связка ${cpu.name} + ${gpu.name} оценивается на ${activeDiag.overallGrade} (баланс ${activeAnalysis.balanceScore}/100). В 1440p упор: ${bn1440.pct}% (${bn1440.side}). БП ${psu.wattage}W ${activeDiag.thermals.atx31Safe ? 'безопасно держит пики' : 'на пределе при всплесках'} до ${activeDiag.thermals.transientPeakW}W.${up ? ` Лучший следующий апгрейд: ${up.targetName} (+${up.fpsGainPct}% FPS).` : ''}`,
+      textEn: `Your ${cpu.name} + ${gpu.name} rig scores Grade ${activeDiag.overallGrade} (${activeAnalysis.balanceScore}/100 balance). 1440p bottleneck: ${bn1440.pct}% (${bn1440.side}). Your ${psu.wattage}W PSU is ${activeDiag.thermals.atx31Safe ? 'safe for' : 'tight under'} ${activeDiag.thermals.transientPeakW}W transients.${up ? ` Best ROI upgrade: ${up.targetName} (+${up.fpsGainPct}% FPS).` : ''}`,
+      metrics: [
+        { label: '1440p Avg / Grade', value: `${activeDiag.avgGaming1440Fps} FPS • Grade ${activeDiag.overallGrade}` },
+        { label: 'PSU & Spike', value: `${activeAnalysis.estimatedWatts}W avg / ${activeDiag.thermals.transientPeakW}W peak` },
+        { label: 'Local AI (Llama 8B)', value: `${activeDiag.localAi.llama8bTokSec} tok/s • Flux ${activeDiag.localAi.fluxImgSec}s` },
+        { label: prefs.lang === 'ru' ? 'Лучший апгрейд' : 'Top ROI Upgrade', value: up ? `${up.targetName} (+${up.fpsGainPct}%)` : 'Already near apex' },
+      ],
+    };
+  }
+
+  // 4. Default: Full Natural-Language Budget Build Generation!
+  const result = aiNaturalLanguageArchitect(message, prefs);
+  const resAnalysis = analyzeBuild(result.build, prefs);
+  const resDiag = computeSmartDiagnostics(resAnalysis, prefs);
+
+  return {
+    id,
+    role: 'assistant',
+    titleRu: result.detectedIntentRu,
+    titleEn: result.detectedIntentEn,
+    textRu: result.reasoningRu,
+    textEn: result.reasoningEn,
+    metrics: [
+      { label: 'CPU', value: resAnalysis.parts.cpu.name },
+      { label: 'GPU', value: resAnalysis.parts.gpu.name },
+      { label: '1440p Avg / Grade', value: `${resDiag.avgGaming1440Fps} FPS • Grade ${resDiag.overallGrade}` },
+      { label: prefs.lang === 'ru' ? 'Итого' : 'Total Cost', value: `${formatPrice(resAnalysis.totalPriceUsd, prefs.currency)} (${resAnalysis.estimatedWatts}W)` },
+    ],
+    suggestedBuild: result.build,
+    suggestedBuildCostUsd: resAnalysis.totalPriceUsd,
   };
 }
