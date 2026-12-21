@@ -28,11 +28,11 @@ interface Props {
 }
 
 const THEMES: { id: XboxThemeId; name: string; color: string }[] = [
-  { id: 'xbox-emerald', name: 'Xbox Emerald', color: '#22C55E' },
-  { id: 'obsidian-carbon', name: 'Obsidian Carbon', color: '#94A3B8' },
-  { id: 'rdna-crimson', name: 'RDNA Crimson', color: '#EF4444' },
-  { id: 'blackwell-cyber', name: 'Blackwell Cyber', color: '#00E5FF' },
-  { id: 'xeon-gold', name: 'Xeon Gold', color: '#F59E0B' },
+  { id: 'obsidian-pro', name: 'Obsidian Pro', color: '#10B981' },
+  { id: 'titanium-slate', name: 'Titanium Slate', color: '#94A3B8' },
+  { id: 'emerald-studio', name: 'Emerald Studio', color: '#34D399' },
+  { id: 'amber-precision', name: 'Amber Precision', color: '#F59E0B' },
+  { id: 'crimson-workstation', name: 'Crimson Studio', color: '#F43F5E' },
 ];
 
 const ACCENTS = ['#22C55E', '#10B981', '#00E5FF', '#3B82F6', '#A855F7', '#EF4444', '#F59E0B', '#EC4899'];
@@ -81,16 +81,16 @@ export const XboxGuideDrawer: React.FC<Props> = ({
                 </div>
                 <div>
                   <div className="font-display font-bold text-base text-white flex items-center gap-2">
-                    BuildSmart Guide
+                    BuildSmart Studio
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-emerald-300">
-                      v5.0
+                      v6.0
                     </span>
                   </div>
                   <div className="text-xs text-slate-400 font-mono flex items-center gap-2 mt-0.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />
-                    <span>G {gamerscore.toLocaleString()}</span>
+                    <span>Score {gamerscore.toLocaleString()}</span>
                     <span>•</span>
-                    <span>Full Web 3D</span>
+                    <span>AI + Sketchfab 3D</span>
                   </div>
                 </div>
               </div>

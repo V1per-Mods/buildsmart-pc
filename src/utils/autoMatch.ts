@@ -13,9 +13,9 @@ export const DEFAULT_PREFS: UserPreferences = {
   ocPct: 0,
   kwhCostUsd: 0.14,
   dailyHours: 4,
-  xboxTheme: 'xbox-emerald',
-  accentHex: '#22C55E',
-  floatIntensity: 'ultra',
+  xboxTheme: 'obsidian-pro',
+  accentHex: '#10B981',
+  floatIntensity: 'smooth',
   tileScale: 1.0,
   customPricesUsd: {},
 };

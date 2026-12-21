@@ -3,19 +3,21 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --xbox-accent: #22C55E;
-    --xbox-accent-glow: rgba(34, 197, 94, 0.55);
+    --xbox-accent: #10B981;
+    --xbox-accent-glow: rgba(16, 185, 129, 0.35);
   }
 
   body {
-    font-family: 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #0B0D10;
-    color: #F3F4F6;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: #07080B;
+    color: #F4F5F7;
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, .font-display {
-    font-family: 'Space Grotesk', 'Segoe UI', 'Inter', sans-serif;
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+    letter-spacing: -0.02em;
   }
 
   .font-mono {
@@ -23,21 +25,23 @@
   }
 }
 
-/* Xbox Fluent Acrylic Surface */
+/* Mature Editorial Studio Glass & Brushed Titanium Surfaces */
 .xbox-acrylic {
-  background: linear-gradient(155deg, rgba(28, 32, 39, 0.78), rgba(14, 17, 22, 0.88));
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  backdrop-filter: blur(26px) saturate(145%);
+  background: linear-gradient(165deg, rgba(20, 23, 30, 0.84), rgba(11, 13, 18, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  backdrop-filter: blur(24px) saturate(125%);
   box-shadow:
-    0 20px 50px -15px rgba(0, 0, 0, 0.75),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    0 18px 46px -18px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .xbox-tile {
-  background: linear-gradient(150deg, rgba(32, 37, 45, 0.82), rgba(16, 19, 25, 0.92));
-  border: 2px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.8);
+  background: linear-gradient(165deg, rgba(22, 26, 34, 0.86), rgba(12, 14, 19, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    0 14px 32px -16px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
               border-color 0.22s ease,
               box-shadow 0.28s ease;
@@ -45,94 +49,63 @@
 
 .xbox-tile:hover,
 .xbox-tile-focused {
-  border-color: var(--xbox-accent);
+  border-color: color-mix(in srgb, var(--xbox-accent) 70%, rgba(255, 255, 255, 0.2));
   box-shadow:
-    0 0 0 2px var(--xbox-accent),
-    0 0 34px -4px var(--xbox-accent-glow),
-    0 26px 46px -14px rgba(0, 0, 0, 0.85);
+    0 0 0 1px color-mix(in srgb, var(--xbox-accent) 55%, transparent),
+    0 20px 44px -16px rgba(0, 0, 0, 0.9),
+    0 0 28px -10px var(--xbox-accent-glow);
 }
 
-/* Legacy glass aliases mapped to Xbox Fluent Acrylic so every view looks cohesive 1-to-1 */
 .glass-panel {
-  background: linear-gradient(155deg, rgba(26, 30, 37, 0.8), rgba(14, 17, 22, 0.9));
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(24px) saturate(135%);
-  box-shadow: 0 16px 44px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: linear-gradient(168deg, rgba(19, 22, 29, 0.86), rgba(11, 13, 18, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(22px);
+  box-shadow:
+    0 14px 40px -16px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .glass-panel-glow {
-  background: linear-gradient(150deg, rgba(28, 34, 42, 0.86), rgba(13, 17, 23, 0.93));
-  border: 1px solid color-mix(in srgb, var(--xbox-accent) 45%, transparent);
-  backdrop-filter: blur(26px) saturate(145%);
+  background: linear-gradient(165deg, rgba(21, 25, 33, 0.9), rgba(11, 13, 18, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(24px);
   box-shadow:
-    0 0 38px -12px var(--xbox-accent-glow),
-    0 22px 48px -14px rgba(0, 0, 0, 0.8);
+    0 22px 54px -18px rgba(0, 0, 0, 0.88),
+    0 0 42px -18px var(--xbox-accent-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Xbox Floating Ribbon & Bokeh Keyframes */
-@keyframes xboxWaveDrift {
-  0%, 100% { transform: translate3d(-4%, -3%, 0) scale(1) rotate(0deg); }
-  50% { transform: translate3d(5%, 4%, 0) scale(1.09) rotate(4deg); }
+/* Subtle Architectural Light Motion */
+@keyframes studioDrift {
+  0%, 100% { transform: translate3d(-3%, -2%, 0) scale(1); }
+  50% { transform: translate3d(3%, 2%, 0) scale(1.06); }
 }
 
-@keyframes xboxWaveDriftReverse {
-  0%, 100% { transform: translate3d(4%, 3%, 0) scale(1.04) rotate(0deg); }
-  50% { transform: translate3d(-5%, -4%, 0) scale(0.96) rotate(-5deg); }
-}
-
-@keyframes xboxFloatSlow {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-7px); }
-}
-
-@keyframes xboxFloatGentle {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-4px); }
-}
-
-@keyframes xboxMote {
-  0% { transform: translateY(0) translateX(0) scale(0.9); opacity: 0.15; }
-  50% { transform: translateY(-38px) translateX(18px) scale(1.15); opacity: 0.55; }
-  100% { transform: translateY(0) translateX(0) scale(0.9); opacity: 0.15; }
-}
-
-@keyframes xboxFocusPulse {
-  0%, 100% { box-shadow: 0 0 0 2px var(--xbox-accent), 0 0 24px -4px var(--xbox-accent-glow); }
-  50% { box-shadow: 0 0 0 3px var(--xbox-accent), 0 0 38px 0px var(--xbox-accent-glow); }
+@keyframes studioDriftRev {
+  0%, 100% { transform: translate3d(3%, 2%, 0) scale(1.03); }
+  50% { transform: translate3d(-3%, -2%, 0) scale(0.97); }
 }
 
 .animate-xbox-wave {
-  animation: xboxWaveDrift 16s ease-in-out infinite;
+  animation: studioDrift 22s ease-in-out infinite;
 }
 
 .animate-xbox-wave-rev {
-  animation: xboxWaveDriftReverse 21s ease-in-out infinite;
+  animation: studioDriftRev 26s ease-in-out infinite;
 }
 
-.animate-xbox-float-ultra {
-  animation: xboxFloatSlow 5.2s ease-in-out infinite;
-}
-
-.animate-xbox-float-smooth {
-  animation: xboxFloatGentle 7s ease-in-out infinite;
-}
-
-.animate-xbox-focus {
-  animation: xboxFocusPulse 2.6s ease-in-out infinite;
-}
-
-/* Sleek Console Scrollbars */
+/* Refined Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 18, 24, 0.5);
+  background: rgba(11, 13, 18, 0.6);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--xbox-accent);
+  background: rgba(255, 255, 255, 0.28);
 }

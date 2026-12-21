@@ -46,20 +46,20 @@ export const HardwareThumb: React.FC<Props> = ({
 
   return (
     <div
-      className={`${dims} relative shrink-0 overflow-hidden bg-black/50 border border-white/10 flex items-center justify-center group`}
+      className={`${dims} relative shrink-0 overflow-hidden bg-[#0A0C10] border border-white/10 flex items-center justify-center group`}
       style={{
-        boxShadow: `inset 0 0 18px -6px ${visual.accentHex}45`,
+        boxShadow: `inset 0 0 16px -8px ${visual.accentHex}55`,
       }}
     >
       <img
         src={visual.renderUrl}
         alt={gpu?.name || cpu?.name || visual.editionLabel}
         loading="lazy"
-        className="w-[94%] h-[94%] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)] transition-transform duration-300 group-hover:scale-110"
+        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
       />
       {showTag && size !== 'sm' && (
         <span
-          className="absolute bottom-0.5 right-0.5 px-1 py-[1px] rounded text-[8px] font-mono font-bold bg-black/80 text-white/95 border border-white/15 leading-none max-w-[92%] truncate"
+          className="absolute bottom-0.5 right-0.5 px-1.5 py-[1px] rounded text-[8px] font-mono font-bold bg-black/85 text-white/95 border border-white/15 leading-none max-w-[92%] truncate"
           style={{ borderColor: `${visual.accentHex}66` }}
         >
           {modelTag}

@@ -453,6 +453,7 @@ export function App() {
                 lang={prefs.lang}
                 initialProtoId={labProtoId}
                 customGpus={customGpus}
+                customCpus={customCpus}
               />
             )}
 

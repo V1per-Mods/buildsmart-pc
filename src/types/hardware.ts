@@ -1,7 +1,7 @@
 export type Language = 'en' | 'ru';
 export type CurrencyCode = 'USD' | 'UAH' | 'EUR' | 'GBP' | 'PLN';
 export type PriceMode = 'street2026' | 'msrp';
-export type XboxThemeId = 'xbox-emerald' | 'obsidian-carbon' | 'rdna-crimson' | 'blackwell-cyber' | 'xeon-gold';
+export type XboxThemeId = 'obsidian-pro' | 'titanium-slate' | 'emerald-studio' | 'amber-precision' | 'crimson-workstation';
 export type FloatIntensity = 'calm' | 'smooth' | 'ultra';
 
 export interface UserPreferences {
@@ -20,52 +20,44 @@ export interface UserPreferences {
   customPricesUsd: Record<string, number>;
 }
 
-export type GpuBrand = 'NVIDIA' | 'AMD';
+export type GpuBrand = 'NVIDIA' | 'AMD' | 'Intel';
 export type CpuBrand = 'Intel' | 'AMD';
 
 export type SocketType =
   | 'AM5'
   | 'AM4'
+  | 'sTR5'
   | 'FM2+'
   | 'AM3'
   | 'LGA1851'
   | 'LGA1700'
   | 'LGA1200'
+  | 'LGA1151'
+  | 'LGA1150'
+  | 'LGA1155'
   | 'LGA2011-3'
   | 'LGA2011'
   | 'LGA4677';
 
 export type MemoryType = 'DDR5' | 'DDR4' | 'DDR4-ECC' | 'DDR3';
 
-export type AsusEdition =
-  | 'ROG Astral'
-  | 'ROG Strix'
-  | 'TUF Gaming'
-  | 'TUF Compact'
-  | 'ASUS PRIME'
-  | 'ASUS PRIME Compact'
-  | 'MSI Gaming X'
-  | 'MSI Gaming Trio'
-  | 'MSI Armor 2X'
-  | 'Reference Blower'
-  | 'Sapphire NITRO+';
-
 export interface Gpu {
   id: string;
   name: string;
   brand: GpuBrand;
-  asusEdition?: AsusEdition;
+  edition?: string;
   series: string;
   architecture: string;
   year: number;
   vramGb: number;
   vramType: string;
   busWidth: number;
+  memoryBandwidthGBs?: number;
   boostClockMhz: number;
   tdpW: number;
-  priceUsd: number;     // Rozetka Dec 2026 UAH price converted via official NBU rate (45.22)
-  rozetkaUah?: number;  // Exact Rozetka UAH reference
-  msrpUsd?: number;     // Original launch MSRP for comparison
+  priceUsd: number;
+  rozetkaUah?: number;
+  msrpUsd?: number;
   rasterScore: number;
   rtScore: number;
   aiTops: number;
@@ -75,7 +67,6 @@ export interface Gpu {
   upscaler: string;
   pcie: string;
   tier: 'Flagship' | 'Enthusiast' | 'High-End' | 'Mid-Range' | 'Budget' | 'Legacy';
-  prototype3dId?: string;
   isCustom?: boolean;
 }
 
@@ -93,7 +84,7 @@ export interface Cpu {
   boostGhz: number;
   l3CacheMb: number;
   tdpW: number;
-  priceUsd: number;     // Rozetka Dec 2026 UAH price converted via NBU rate (45.22)
+  priceUsd: number;
   rozetkaUah?: number;
   msrpUsd?: number;
   gamingScore: number;
@@ -105,7 +96,6 @@ export interface Cpu {
   isBudgetLegend?: boolean;
   hasX3D?: boolean;
   tier: 'Flagship' | 'Enthusiast' | 'High-End' | 'Mid-Range' | 'Budget' | 'Ultra-Budget';
-  prototype3dId?: string;
   isCustom?: boolean;
 }
 
@@ -222,54 +212,44 @@ export interface StoreOffer {
   color: string;
 }
 
+export type GameCategory = 'Esports' | 'AAA' | 'Ray Tracing' | 'Sim & Strategy';
+
 export interface GameTitle {
   id: string;
   name: string;
   genreRu: string;
   genreEn: string;
+  category: GameCategory;
+  engine: string;
   year: number;
   baseFps1080Ultra: number;
   cpuWeight: number;
+  x3dBonusPct?: number;
   vram1080Gb: number;
   vram1440Gb: number;
   vram4kGb: number;
   supportsRT: boolean;
+  supportsPT?: boolean;
   rtPenalty: number;
   accent: string;
 }
 
-export interface Prototype3D {
+export interface SketchfabModelItem {
   id: string;
-  kind: 'gpu' | 'cpu' | 'mobo' | 'ram' | 'ssd' | 'psu' | 'case';
-  brand: 'NVIDIA' | 'AMD' | 'Intel' | 'ASUS' | 'MSI' | 'Sapphire' | 'G.Skill' | 'Samsung' | 'Lian Li';
-  asusEdition?: AsusEdition;
-  modelUrl: string;
-  renderUrl: string;
+  kind: 'gpu' | 'cpu' | 'mobo' | 'ram' | 'ssd' | 'psu' | 'cooler' | 'case';
+  brand: string;
   name: string;
-  nameplateTitle: string;
-  nameplateSub: string;
   subtitleRu: string;
   subtitleEn: string;
-  architecture: string;
-  processNode: string;
-  dieName: string;
-  dieSizeMm2: number;
-  transistorsB: number;
-  year: number;
-  tdpW: number;
-  vramOrCache: string;
+  sketchfabUid: string;
+  sketchfabAuthor: string;
+  thumbnailUrl: string;
   accentColor: string;
-  secondaryColor: string;
-  fanCount?: number;
-  hasRearFan?: boolean;
-  hasPins?: boolean;
-  warrantySealText: string;
-  hotspots: {
-    id: string;
-    layer: 'seal' | 'shroud' | 'fans' | 'heatsink' | 'pcb' | 'die' | 'ihs' | 'pins';
-    titleRu: string;
-    titleEn: string;
-    descRu: string;
-    descEn: string;
-  }[];
+  year: number;
+  specs: {
+    arch: string;
+    tdpOrPower: string;
+    vramOrCache: string;
+    extra: string;
+  };
 }

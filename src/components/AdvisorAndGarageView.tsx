@@ -7,15 +7,16 @@ import {
   Cpu,
   Download,
   Gamepad2,
-  Layers,
+  Send,
   Sparkles,
   Trash2,
   Wand2,
   Zap,
 } from 'lucide-react';
-import { CurrencyCode, Language, PcBuild, UserPreferences } from '../types/hardware';
-import { CURRENCIES, formatPrice } from '../data/currencies';
-import { AdvisorGoal, DEFAULT_PREFS, analyzeBuild, recommendBuildByBudget } from '../utils/autoMatch';
+import { PcBuild, UserPreferences } from '../types/hardware';
+import { formatPrice } from '../data/currencies';
+import { AdvisorGoal, analyzeBuild, recommendBuildByBudget } from '../utils/autoMatch';
+import { AiArchitectResult, aiNaturalLanguageArchitect, computeSmartDiagnostics } from '../utils/aiEngine';
 import { t } from '../data/i18n';
 
 interface AdvisorProps {
@@ -25,36 +26,114 @@ interface AdvisorProps {
 
 export const SmartAdvisorView: React.FC<AdvisorProps> = ({ prefs, onApplyBuild }) => {
   const { currency, lang } = prefs;
-  const [budgetUsd, setBudgetUsd] = useState(2600);
+  const isRu = lang === 'ru';
+  const [budgetUsd, setBudgetUsd] = useState(2200);
   const [goal, setGoal] = useState<AdvisorGoal>('gaming');
 
-  const recommended = useMemo(() => recommendBuildByBudget(budgetUsd, goal, prefs), [budgetUsd, goal, prefs]);
-  const analysis = useMemo(() => analyzeBuild(recommended, prefs), [recommended, prefs]);
+  // Natural-language AI PC Architect state
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiResult, setAiResult] = useState<AiArchitectResult | null>(null);
 
-  const quickBudgetsUsd = [450, 950, 1800, 2800, 4500, 9500];
+  const recommended = useMemo(
+    () => (aiResult ? aiResult.build : recommendBuildByBudget(budgetUsd, goal, prefs)),
+    [aiResult, budgetUsd, goal, prefs]
+  );
+  const analysis = useMemo(() => analyzeBuild(recommended, prefs), [recommended, prefs]);
+  const diagnostics = useMemo(() => computeSmartDiagnostics(analysis, prefs), [analysis, prefs]);
+
+  const quickBudgetsUsd = [450, 950, 1600, 2400, 3800, 7500];
+
+  const samplePrompts = isRu
+    ? [
+        'Собери мощный ПК за $1800 для 1440p в Tarkov и Cyberpunk на NVIDIA FE',
+        'Рабочая станция за $3600 для локальных LLM (Qwen 32B) и Blender',
+        'Максимально выгодный бюджетный ПК за $550 для CS2 и Dota 2',
+        'Топ 4K сборка за $4800 без компромиссов',
+      ]
+    : [
+        'Build a 1440p rig for $1800 for Tarkov & Cyberpunk on NVIDIA FE',
+        'Local AI LLM (Qwen 32B) & Blender workstation for $3600',
+        'Maximum value budget rig for $550 for CS2 & Dota 2',
+        'No-compromise 4K flagship rig for $4800',
+      ];
+
+  const runAiArchitect = (text = aiPrompt) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setAiPrompt(trimmed);
+    const res = aiNaturalLanguageArchitect(trimmed, prefs);
+    setAiResult(res);
+    setBudgetUsd(res.parsedBudgetUsd);
+  };
 
   return (
     <div className="space-y-6">
+      {/* AI Natural Language PC Architect */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="glass-panel-glow rounded-2xl p-6"
+        className="glass-panel-glow rounded-3xl p-6 space-y-5"
       >
-        <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-400 mb-1">
-          <Bot className="w-4 h-4" />
-          BUILDSMART AI ENGINE • DEC 2026
+        <div>
+          <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-400 mb-1">
+            <Bot className="w-4 h-4" />
+            BUILDSMART AI ARCHITECT • PARETO OPTIMIZER
+          </div>
+          <h1 className="font-display font-bold text-2xl sm:text-3xl text-white">
+            {isRu ? 'ИИ-Архитектор сборок ПК' : 'AI PC Architect & Smart Optimizer'}
+          </h1>
+          <p className="text-sm text-slate-400 mt-1 max-w-3xl">
+            {isRu
+              ? 'Опишите своими словами бюджет, игры, разрешение или задачи (например: локальные нейросети LLM, монтаж, киберспорт) — ИИ просчитает сотни связок из 90+ видеокарт и 80+ процессоров.'
+              : 'Describe your budget, games, resolution, or AI/creator workloads in plain language — our optimizer evaluates hundreds of CPU + GPU pairs across all 90+ GPUs and 80+ CPUs.'}
+          </p>
         </div>
-        <h1 className="font-display font-bold text-2xl sm:text-3xl text-white">
-          {t(lang, 'advisorTitle')}
-        </h1>
-        <p className="text-sm text-slate-400 mt-1 max-w-2xl">{t(lang, 'advisorDesc')}</p>
 
-        <div className="grid lg:grid-cols-2 gap-6 mt-6 pt-5 border-t border-slate-800/80">
-          {/* Budget Slider */}
+        {/* Prompt Bar */}
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1">
+            <Sparkles className="w-4 h-4 text-emerald-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && runAiArchitect()}
+              placeholder={
+                isRu
+                  ? 'Например: «Тихий ПК за $2000 для 1440p Cyberpunk, Tarkov и монтажа»...'
+                  : 'e.g. "Quiet $2000 PC for 1440p Cyberpunk, Tarkov & DaVinci Resolve"...'
+              }
+              className="w-full pl-10 pr-4 py-3 rounded-2xl bg-black/55 border border-white/12 focus:border-emerald-400 focus:outline-none text-sm text-white placeholder-slate-500"
+            />
+          </div>
+          <button
+            onClick={() => runAiArchitect()}
+            className="px-5 py-3 rounded-2xl font-display font-bold text-sm text-black bg-emerald-400 hover:bg-emerald-300 transition flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          >
+            <Send className="w-4 h-4" />
+            {isRu ? 'Подобрать ИИ' : 'Generate Rig'}
+          </button>
+        </div>
+
+        {/* Clickable Example Prompts */}
+        <div className="flex flex-wrap gap-2">
+          {samplePrompts.map((p) => (
+            <button
+              key={p}
+              onClick={() => runAiArchitect(p)}
+              className="text-[11px] px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-slate-300 hover:text-white transition cursor-pointer"
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+
+        {/* Classic Slider & Workload Controls */}
+        <div className="grid lg:grid-cols-2 gap-6 pt-5 border-t border-white/10">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono uppercase text-slate-400">
-                {lang === 'ru' ? 'Ваш целевой бюджет' : 'Target Budget'}
+                {isRu ? 'Или задайте бюджет ползунком' : 'Or Set Target Budget'}
               </span>
               <span className="font-mono font-bold text-2xl text-emerald-300">
                 {formatPrice(budgetUsd, currency)}
@@ -62,22 +141,28 @@ export const SmartAdvisorView: React.FC<AdvisorProps> = ({ prefs, onApplyBuild }
             </div>
             <input
               type="range"
-              min={300}
-              max={11000}
+              min={350}
+              max={10000}
               step={50}
               value={budgetUsd}
-              onChange={(e) => setBudgetUsd(Number(e.target.value))}
+              onChange={(e) => {
+                setAiResult(null);
+                setBudgetUsd(Number(e.target.value));
+              }}
               className="w-full accent-emerald-400 cursor-pointer"
             />
             <div className="flex flex-wrap gap-1.5">
               {quickBudgetsUsd.map((b) => (
                 <button
                   key={b}
-                  onClick={() => setBudgetUsd(b)}
+                  onClick={() => {
+                    setAiResult(null);
+                    setBudgetUsd(b);
+                  }}
                   className={`px-2.5 py-1 rounded-lg text-xs font-mono border transition cursor-pointer ${
-                    budgetUsd === b
-                      ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
-                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                    budgetUsd === b && !aiResult
+                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                      : 'bg-black/40 border-white/10 text-slate-400 hover:text-white'
                   }`}
                 >
                   {formatPrice(b, currency)}
@@ -86,33 +171,35 @@ export const SmartAdvisorView: React.FC<AdvisorProps> = ({ prefs, onApplyBuild }
             </div>
           </div>
 
-          {/* Goal selector */}
           <div className="space-y-3">
             <span className="text-xs font-mono uppercase text-slate-400 block">
-              {lang === 'ru' ? 'Главная задача ПК' : 'Primary Use Case'}
+              {isRu ? 'Целевой профиль нагрузки' : 'Workload Optimization Profile'}
             </span>
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
                   { id: 'gaming', icon: Gamepad2, ru: 'ААА-игры 2K/4K', en: 'AAA Gaming 2K/4K' },
-                  { id: 'esports', icon: Zap, ru: 'Киберспорт (CS2)', en: 'Esports (CS2)' },
-                  { id: 'workstation', icon: Cpu, ru: 'Монтаж / 3D / AI', en: 'Workstation / AI' },
-                  { id: 'budget-xeon', icon: Sparkles, ru: 'Бюджет Xeon / Athlon', en: 'Budget Xeon/Athlon' },
+                  { id: 'esports', icon: Zap, ru: 'Киберспорт / X3D', en: 'Esports / X3D' },
+                  { id: 'workstation', icon: Cpu, ru: 'Монтаж / 3D / ИИ', en: 'Workstation / AI' },
+                  { id: 'budget-xeon', icon: Sparkles, ru: 'Бюджет Xeon / AM4', en: 'Budget Xeon / AM4' },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
                     key={item.id}
-                    onClick={() => setGoal(item.id)}
+                    onClick={() => {
+                      setAiResult(null);
+                      setGoal(item.id);
+                    }}
                     className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition cursor-pointer ${
-                      goal === item.id
+                      goal === item.id && !aiResult
                         ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200'
-                        : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-white'
+                        : 'bg-black/35 border-white/10 text-slate-400 hover:text-white'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span className="text-xs font-semibold">{lang === 'ru' ? item.ru : item.en}</span>
+                    <span className="text-xs font-semibold">{isRu ? item.ru : item.en}</span>
                   </button>
                 );
               })}
@@ -121,22 +208,32 @@ export const SmartAdvisorView: React.FC<AdvisorProps> = ({ prefs, onApplyBuild }
         </div>
       </motion.div>
 
-      {/* Recommended Result Card */}
+      {/* AI Generated Result Card */}
       <motion.div
-        key={`${budgetUsd}-${goal}`}
-        initial={{ opacity: 0, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="glass-panel rounded-2xl p-6 space-y-5"
+        key={`${recommended.cpuId}-${recommended.gpuId}`}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="glass-panel rounded-3xl p-6 space-y-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-mono text-cyan-400">
+            <div className="inline-flex items-center gap-2 text-xs font-mono text-emerald-400">
               <Wand2 className="w-4 h-4" />
-              {lang === 'ru' ? 'ОПТИМАЛЬНАЯ КОНФИГУРАЦИЯ НАЙДЕНА' : 'OPTIMAL CONFIGURATION GENERATED'}
+              {aiResult
+                ? (isRu ? aiResult.detectedIntentRu : aiResult.detectedIntentEn)
+                : (isRu ? 'ОПТИМАЛЬНАЯ КОНФИГУРАЦИЯ' : 'OPTIMAL CONFIGURATION')}
+              <span className="px-2 py-0.5 rounded-full bg-white/10 text-white font-bold">
+                Grade {diagnostics.overallGrade}
+              </span>
             </div>
             <h2 className="font-display font-bold text-2xl text-white mt-1">
               {analysis.parts.cpu.name} + {analysis.parts.gpu.name}
             </h2>
+            {aiResult && (
+              <p className="text-xs text-slate-300 mt-1.5 max-w-2xl leading-relaxed">
+                {isRu ? aiResult.reasoningRu : aiResult.reasoningEn}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-4">
@@ -150,10 +247,38 @@ export const SmartAdvisorView: React.FC<AdvisorProps> = ({ prefs, onApplyBuild }
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => onApplyBuild(recommended)}
-              className="px-5 py-3 rounded-xl font-display font-bold text-sm text-slate-950 bg-gradient-to-r from-cyan-400 to-emerald-400 hover:brightness-110 transition cursor-pointer"
+              className="px-5 py-3 rounded-2xl font-display font-bold text-sm text-black bg-emerald-400 hover:bg-emerald-300 transition cursor-pointer"
             >
               {t(lang, 'applyBuild')}
             </motion.button>
+          </div>
+        </div>
+
+        {/* Key Smart Metrics Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="p-3 rounded-2xl bg-black/40 border border-white/8">
+            <div className="text-[10px] font-mono text-slate-400">1440p Avg FPS</div>
+            <div className="font-mono font-bold text-lg text-emerald-300 mt-0.5">
+              {diagnostics.avgGaming1440Fps} FPS
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-black/40 border border-white/8">
+            <div className="text-[10px] font-mono text-slate-400">Local AI (Llama 8B)</div>
+            <div className="font-mono font-bold text-lg text-cyan-300 mt-0.5">
+              {diagnostics.localAi.llama8bTokSec} tok/s
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-black/40 border border-white/8">
+            <div className="text-[10px] font-mono text-slate-400">Acoustics / Peak</div>
+            <div className="font-mono font-bold text-lg text-white mt-0.5">
+              {diagnostics.thermals.noiseDba} dBA • {analysis.estimatedWatts}W
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-black/40 border border-white/8">
+            <div className="text-[10px] font-mono text-slate-400">1440p Bottleneck</div>
+            <div className="font-mono font-bold text-lg text-white mt-0.5">
+              {diagnostics.resBottlenecks[1].pct}% ({diagnostics.resBottlenecks[1].side})
+            </div>
           </div>
         </div>
 
@@ -168,24 +293,24 @@ export const SmartAdvisorView: React.FC<AdvisorProps> = ({ prefs, onApplyBuild }
             { k: 'SSD', v: analysis.parts.ssd.name, p: analysis.partPrices.ssd },
             { k: 'Case', v: analysis.parts.pcCase.name, p: analysis.partPrices.pcCase },
           ].map((part) => (
-            <div key={part.k} className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
-              <div className="text-[10px] font-mono text-cyan-400 uppercase">{part.k}</div>
+            <div key={part.k} className="p-3 rounded-2xl bg-black/35 border border-white/[0.08]">
+              <div className="text-[10px] font-mono text-slate-400 uppercase">{part.k}</div>
               <div className="font-semibold text-white mt-1 line-clamp-2">{part.v}</div>
               <div className="font-mono text-emerald-300 mt-1.5">{formatPrice(part.p, currency)}</div>
             </div>
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 pt-2 border-t border-slate-800">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 pt-2 border-t border-white/10">
           <span className="inline-flex items-center gap-1.5 text-emerald-400">
             <CheckCircle2 className="w-4 h-4" />
-            {lang === 'ru' ? `Баланс системы: ${analysis.balanceScore}/100` : `System Balance: ${analysis.balanceScore}/100`}
+            {isRu ? `Баланс: ${analysis.balanceScore}/100` : `Balance: ${analysis.balanceScore}/100`}
           </span>
           <span>
-            {lang === 'ru' ? `Пиковое потребление: ${analysis.estimatedWatts}W` : `Peak Power: ${analysis.estimatedWatts}W`}
+            {isRu ? `ATX 3.1 пик: ${diagnostics.thermals.transientPeakW}W` : `ATX 3.1 Transient: ${diagnostics.thermals.transientPeakW}W`}
           </span>
           <span>
-            {lang === 'ru' ? `Курс: 1 USD = ${CURRENCIES[currency].rateFromUsd} ${CURRENCIES[currency].symbol}` : `Rate: 1 USD = ${CURRENCIES[currency].rateFromUsd} ${CURRENCIES[currency].symbol}`}
+            {isRu ? diagnostics.localAi.vramTierLabelRu : diagnostics.localAi.vramTierLabelEn}
           </span>
         </div>
       </motion.div>
@@ -207,86 +332,109 @@ export const GarageView: React.FC<GarageProps> = ({
   onDeleteBuild,
 }) => {
   const { currency, lang } = prefs;
-  const exportJson = (b: PcBuild) => {
-    const analysis = analyzeBuild(b, prefs);
-    const data = JSON.stringify({ build: b, summary: { totalUsd: analysis.totalPriceUsd, watts: analysis.estimatedWatts } }, null, 2);
-    const blob = new Blob([data], { type: 'application/json' });
+
+  const exportBuildTxt = (b: PcBuild) => {
+    const a = analyzeBuild(b, prefs);
+    const lines = [
+      `BuildSmart PC Configuration — ${b.name}`,
+      `Date: ${new Date().toLocaleDateString()}`,
+      `==========================================`,
+      `CPU: ${a.parts.cpu.name} (${formatPrice(a.partPrices.cpu, currency)})`,
+      `GPU: ${a.parts.gpu.name} (${formatPrice(a.partPrices.gpu, currency)})`,
+      `Motherboard: ${a.parts.motherboard.name} (${formatPrice(a.partPrices.motherboard, currency)})`,
+      `RAM: ${a.parts.ram.name} (${formatPrice(a.partPrices.ram, currency)})`,
+      `PSU: ${a.parts.psu.name} (${formatPrice(a.partPrices.psu, currency)})`,
+      `Cooler: ${a.parts.cooler.name} (${formatPrice(a.partPrices.cooler, currency)})`,
+      `SSD: ${a.parts.ssd.name} (${formatPrice(a.partPrices.ssd, currency)})`,
+      `Case: ${a.parts.pcCase.name} (${formatPrice(a.partPrices.pcCase, currency)})`,
+      `==========================================`,
+      `TOTAL: ${formatPrice(a.totalPriceUsd, currency)} | Peak Power: ${a.estimatedWatts}W | Balance: ${a.balanceScore}/100`,
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${b.name.replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}.buildsmart.json`;
-    a.click();
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${b.name.replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}.txt`;
+    link.click();
     URL.revokeObjectURL(url);
   };
 
   return (
     <div className="space-y-6">
-      <div className="glass-panel-glow rounded-2xl p-6">
-        <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-cyan-400 mb-1">
+      <div className="glass-panel-glow rounded-3xl p-6">
+        <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-400 mb-1">
           <Bookmark className="w-4 h-4" />
           PERSONAL GARAGE
         </div>
         <h1 className="font-display font-bold text-2xl sm:text-3xl text-white">
-          {t(lang, 'garageTitle')} ({savedBuilds.length})
+          {t(lang, 'garageTitle')}
         </h1>
       </div>
 
       {savedBuilds.length === 0 ? (
-        <div className="glass-panel rounded-2xl p-12 text-center text-slate-400">
-          <Bookmark className="w-10 h-10 mx-auto mb-3 text-slate-600" />
-          <p className="text-sm max-w-md mx-auto">{t(lang, 'garageEmpty')}</p>
+        <div className="glass-panel rounded-3xl p-12 text-center text-slate-400">
+          {t(lang, 'garageEmpty')}
         </div>
       ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid md:grid-cols-2 gap-4">
           {savedBuilds.map((b) => {
             const a = analyzeBuild(b, prefs);
             return (
               <motion.div
                 key={b.id}
-                initial={{ opacity: 0, y: 10 }}
+                layout
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4"
+                className="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-display font-bold text-lg text-white">{b.name}</h3>
-                    <span className="font-mono font-bold text-base text-emerald-300 shrink-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-display font-bold text-lg text-white">{b.name}</h3>
+                      <div className="text-xs text-slate-400 mt-0.5">
+                        {a.parts.cpu.name} + {a.parts.gpu.name}
+                      </div>
+                    </div>
+                    <span className="font-mono font-bold text-lg text-emerald-300 shrink-0">
                       {formatPrice(a.totalPriceUsd, currency)}
                     </span>
                   </div>
-                  <div className="space-y-1.5 mt-3 text-xs text-slate-300">
-                    <div className="flex items-center gap-2">
-                      <Layers className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span className="truncate">{a.parts.gpu.name}</span>
+                  <div className="grid grid-cols-2 gap-2 mt-4 text-[11px] text-slate-300">
+                    <div className="p-2 rounded-xl bg-black/35 border border-white/8 truncate">
+                      MB: {a.parts.motherboard.name}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Cpu className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                      <span className="truncate">{a.parts.cpu.name} ({a.parts.cpu.socket})</span>
+                    <div className="p-2 rounded-xl bg-black/35 border border-white/8 truncate">
+                      RAM: {a.parts.ram.capacityGb}GB {a.parts.ram.memoryType}
                     </div>
-                    <div className="text-[11px] text-slate-400">
-                      {a.parts.motherboard.chipset} • {a.parts.ram.capacityGb}GB {a.parts.ram.memoryType} • {a.parts.psu.wattage}W
+                    <div className="p-2 rounded-xl bg-black/35 border border-white/8 truncate">
+                      PSU: {a.parts.psu.wattage}W ({a.estimatedWatts}W)
+                    </div>
+                    <div className="p-2 rounded-xl bg-black/35 border border-white/8 truncate">
+                      Balance: {a.balanceScore}/100
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-3 border-t border-slate-800">
-                  <button
-                    onClick={() => onLoadBuild(b)}
-                    className="flex-1 py-2 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 text-xs font-semibold border border-cyan-400/35 cursor-pointer"
-                  >
-                    {t(lang, 'loadBuild')}
-                  </button>
-                  <button
-                    onClick={() => exportJson(b)}
-                    title="Export JSON"
-                    className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                  </button>
+                <div className="flex items-center justify-between pt-3 border-t border-white/10">
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => onLoadBuild(b)}
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-semibold cursor-pointer"
+                    >
+                      {t(lang, 'loadBuild')}
+                    </button>
+                    <button
+                      onClick={() => exportBuildTxt(b)}
+                      className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/12 text-slate-200 text-xs flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      .TXT
+                    </button>
+                  </div>
                   <button
                     onClick={() => onDeleteBuild(b.id)}
+                    className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                     title={t(lang, 'deleteBuild')}
-                    className="p-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

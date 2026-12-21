@@ -178,7 +178,7 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
             <div className="md:col-span-5 glass-panel rounded-3xl p-4 border-l-4 border-l-cyan-400 flex items-center gap-3.5">
               <HardwareThumb gpu={gpuA} size="lg" />
               <div className="flex-1 min-w-0">
-                <div className="text-[11px] font-mono text-cyan-400 mb-1">GPU #1 • {gpuA.asusEdition || gpuA.brand}</div>
+                <div className="text-[11px] font-mono text-cyan-400 mb-1">GPU #1 • {gpuA.edition || gpuA.brand}</div>
                 <select
                   value={gpuAId}
                   onChange={(e) => setGpuAId(e.target.value)}
@@ -209,7 +209,7 @@ export const CompareView: React.FC<Props> = ({ currency, lang, onSelectForBuild 
             <div className="md:col-span-5 glass-panel rounded-3xl p-4 border-l-4 border-l-violet-400 flex items-center gap-3.5">
               <HardwareThumb gpu={gpuB} size="lg" />
               <div className="flex-1 min-w-0">
-                <div className="text-[11px] font-mono text-violet-400 mb-1">GPU #2 • {gpuB.asusEdition || gpuB.brand}</div>
+                <div className="text-[11px] font-mono text-violet-400 mb-1">GPU #2 • {gpuB.edition || gpuB.brand}</div>
                 <select
                   value={gpuBId}
                   onChange={(e) => setGpuBId(e.target.value)}

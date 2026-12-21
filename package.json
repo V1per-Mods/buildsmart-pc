@@ -1,7 +1,7 @@
 {
   "name": "buildsmart",
-  "version": "5.0.0",
-  "description": "BuildSmart — Web PC Builder, Dec 2026 Live Prices, FPS Arena & Full Blender 3D Hardware Lab",
+  "version": "6.0.0",
+  "description": "BuildSmart — Precision PC Builder, AI Architect, 52-Game FPS Engine & Sketchfab 360° 3D Showcase",
   "homepage": "./",
   "scripts": {
     "dev": "vite",
@@ -13,14 +13,12 @@
     "lucide-react": "^0.511.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "recharts": "^2.15.3",
-    "three": "^0.175.0"
+    "recharts": "^2.15.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@types/three": "^0.175.0",
     "@vitejs/plugin-react": "^4.4.0",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.8.0",

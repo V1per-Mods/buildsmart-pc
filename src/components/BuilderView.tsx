@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Bookmark,
+  Bot,
   Box,
   Check,
   CheckCircle2,
@@ -20,15 +22,24 @@ import {
   ShoppingCart,
   Sliders,
   Sparkles,
+  Thermometer,
   X,
   Zap,
 } from 'lucide-react';
+import {
+  PolarAngleAxis,
+  PolarGrid,
+  Radar,
+  RadarChart,
+  ResponsiveContainer,
+} from 'recharts';
 import { CPUS } from '../data/cpus';
 import { GPUS } from '../data/gpus';
 import { BUILD_PRESETS, CASES, COOLERS, MOTHERBOARDS, PSUS, RAM_KITS, SSDS } from '../data/parts';
 import { Cpu as CpuType, Gpu as GpuType, PcBuild, SocketType, UserPreferences } from '../types/hardware';
 import { formatPrice, resolvePartPriceUsd } from '../data/currencies';
 import { analyzeBuild, autoMatchBuild } from '../utils/autoMatch';
+import { computeSmartDiagnostics } from '../utils/aiEngine';
 import { t } from '../data/i18n';
 import { AnimatedNumber } from './AnimatedNumber';
 import { HardwareThumb } from './HardwareThumb';
@@ -75,7 +86,7 @@ export const BuilderView: React.FC<Props> = ({
   const isRu = lang === 'ru';
 
   const [gpuSearch, setGpuSearch] = useState('');
-  const [gpuBrandFilter, setGpuBrandFilter] = useState<'ALL' | 'NVIDIA' | 'AMD'>('ALL');
+  const [gpuBrandFilter, setGpuBrandFilter] = useState<'ALL' | 'NVIDIA' | 'AMD' | 'Intel'>('ALL');
   const [cpuSearch, setCpuSearch] = useState('');
   const [cpuBrandFilter, setCpuBrandFilter] = useState<'ALL' | 'Intel' | 'AMD' | 'BUDGET'>('ALL');
   const [autoMatchEnabled, setAutoMatchEnabled] = useState(true);
@@ -98,6 +109,10 @@ export const BuilderView: React.FC<Props> = ({
   const analysis = useMemo(
     () => analyzeBuild(build, prefs, customCpus, customGpus),
     [build, prefs, customCpus, customGpus]
+  );
+  const diagnostics = useMemo(
+    () => computeSmartDiagnostics(analysis, prefs),
+    [analysis, prefs]
   );
   const { cpu, gpu, motherboard, ram, psu, cooler, ssd, pcCase } = analysis.parts;
   const ssdCount = build.ssdCount || 1;
@@ -401,8 +416,8 @@ export const BuilderView: React.FC<Props> = ({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
-                    onClick={() => onJumpTo3d(gpu.prototype3dId || `gpu-3d-${gpu.id}`)}
-                    title={isRu ? 'Разобрать выбранную GPU в 3D' : 'Inspect Selected GPU in 3D'}
+                    onClick={() => onJumpTo3d(`gpu-3d-${gpu.id}`)}
+                    title={isRu ? 'Осмотреть GPU в 3D (Sketchfab)' : 'Inspect GPU in 3D (Sketchfab)'}
                     className="text-[11px] px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/35 font-mono font-bold transition cursor-pointer"
                   >
                     3D
@@ -425,21 +440,23 @@ export const BuilderView: React.FC<Props> = ({
               </div>
 
               <div className="flex gap-1.5 mb-2.5">
-                {(['ALL', 'NVIDIA', 'AMD'] as const).map((b) => (
+                {(['ALL', 'NVIDIA', 'AMD', 'Intel'] as const).map((b) => (
                   <button
                     key={b}
                     onClick={() => setGpuBrandFilter(b)}
-                    className={`flex-1 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                    className={`flex-1 py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
                       gpuBrandFilter === b
                         ? b === 'NVIDIA'
-                          ? 'bg-[#76B900]/25 text-[#a3f018] border border-[#76B900]/60'
+                          ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/60'
                           : b === 'AMD'
-                          ? 'bg-[#ED1C24]/25 text-red-300 border border-[#ED1C24]/60'
-                          : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/50'
+                          ? 'bg-rose-500/20 text-rose-200 border border-rose-400/60'
+                          : b === 'Intel'
+                          ? 'bg-sky-500/20 text-sky-200 border border-sky-400/60'
+                          : 'bg-white/15 text-white border border-white/30'
                         : 'bg-black/35 text-slate-400 border border-white/10 hover:text-white'
                     }`}
                   >
-                    {b === 'ALL' ? t(lang, 'allBrands') : b}
+                    {b === 'ALL' ? t(lang, 'allBrands') : b === 'NVIDIA' ? 'NVIDIA FE' : b === 'Intel' ? 'Arc' : b}
                   </button>
                 ))}
               </div>
@@ -538,6 +555,13 @@ export const BuilderView: React.FC<Props> = ({
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => onJumpTo3d(`cpu-3d-${cpu.id}`)}
+                    title={isRu ? 'Осмотреть CPU в 3D (Sketchfab)' : 'Inspect CPU in 3D (Sketchfab)'}
+                    className="text-[11px] px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/35 font-mono font-bold transition cursor-pointer"
+                  >
+                    3D
+                  </button>
                   <button
                     onClick={() => setCustomModal('cpu')}
                     className="text-[11px] px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 font-semibold transition cursor-pointer flex items-center gap-1"
@@ -684,7 +708,7 @@ export const BuilderView: React.FC<Props> = ({
               <PartSlotCard
                 icon={<Layers className="w-4 h-4 text-cyan-400" />}
                 visualKind="mobo"
-                onInspect3d={() => onJumpTo3d('mobo-rog-x870e')}
+                onInspect3d={() => onJumpTo3d('comp-mobo')}
                 label={t(lang, 'moboLabel')}
                 name={motherboard.name}
                 meta={`${motherboard.socket} • ${motherboard.chipset} • VRM ${motherboard.vrmPhases}`}
@@ -720,7 +744,7 @@ export const BuilderView: React.FC<Props> = ({
               <PartSlotCard
                 icon={<MemoryStick className="w-4 h-4 text-violet-400" />}
                 visualKind="ram"
-                onInspect3d={() => onJumpTo3d('ram-trident-z5')}
+                onInspect3d={() => onJumpTo3d('comp-ram')}
                 label={t(lang, 'ramLabel')}
                 name={ram.name}
                 meta={`${ram.memoryType} • ${ram.capacityGb}GB • ${ram.speedMhz}MHz ${ram.latency}`}
@@ -756,7 +780,7 @@ export const BuilderView: React.FC<Props> = ({
               <PartSlotCard
                 icon={<Zap className="w-4 h-4 text-amber-400" />}
                 visualKind="psu"
-                onInspect3d={() => onJumpTo3d('psu-rog-thor-1300')}
+                onInspect3d={() => onJumpTo3d('comp-psu')}
                 label={t(lang, 'psuLabel')}
                 name={psu.name}
                 meta={`${psu.wattage}W • ${psu.efficiency} • ${psu.atx31 ? 'ATX 3.1' : 'ATX'}`}
@@ -791,6 +815,8 @@ export const BuilderView: React.FC<Props> = ({
 
               <PartSlotCard
                 icon={<Fan className="w-4 h-4 text-sky-400" />}
+                visualKind="cooler"
+                onInspect3d={() => onJumpTo3d('comp-cooler')}
                 label={t(lang, 'coolerLabel')}
                 name={cooler.name}
                 meta={`${cooler.type} • Max ${cooler.maxTdpW}W`}
@@ -826,7 +852,7 @@ export const BuilderView: React.FC<Props> = ({
               <PartSlotCard
                 icon={<HardDrive className="w-4 h-4 text-emerald-400" />}
                 visualKind="ssd"
-                onInspect3d={() => onJumpTo3d('ssd-samsung-990pro')}
+                onInspect3d={() => onJumpTo3d('comp-ssd')}
                 label={`${t(lang, 'ssdLabel')} (${ssdCount}×)`}
                 name={ssd.name}
                 meta={`${ssd.interfaceType} • ${ssd.readMBs} MB/s • Total ${(ssd.capacityGb * ssdCount / 1000).toFixed(1)} TB`}
@@ -879,7 +905,7 @@ export const BuilderView: React.FC<Props> = ({
               <PartSlotCard
                 icon={<Box className="w-4 h-4 text-pink-400" />}
                 visualKind="case"
-                onInspect3d={() => onJumpTo3d('case-o11-vision')}
+                onInspect3d={() => onJumpTo3d('comp-case')}
                 label={t(lang, 'caseLabel')}
                 name={pcCase.name}
                 meta={`${pcCase.formFactor} • ${pcCase.airflow}`}
@@ -911,6 +937,166 @@ export const BuilderView: React.FC<Props> = ({
                   ))}
                 </select>
               </PartSlotCard>
+            </div>
+          </div>
+
+          {/* ==================== AI ENGINEERING INTELLIGENCE SUITE ==================== */}
+          <div className="glass-panel-glow rounded-3xl p-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                  <Bot className="w-3.5 h-3.5" />
+                  AI HARDWARE DIAGNOSTICS & TELEMETRY
+                </div>
+                <h2 className="font-display font-bold text-lg text-white mt-0.5">
+                  {isRu ? 'Глубокий ИИ-анализ сборки' : 'Deep AI Build Engineering Analysis'}
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/15 font-mono text-xs text-slate-300">
+                  1440p Avg: <strong className="text-emerald-300">{diagnostics.avgGaming1440Fps} FPS</strong>
+                </span>
+                <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 font-mono font-extrabold text-sm text-emerald-300">
+                  Grade {diagnostics.overallGrade}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-12 gap-4 items-center">
+              {/* 6-Axis Radar Chart */}
+              <div className="md:col-span-5 h-56 bg-black/35 rounded-2xl border border-white/[0.07] p-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RadarChart
+                    data={diagnostics.radarScores.map((r) => ({
+                      axis: isRu ? r.axisRu : r.axisEn,
+                      score: r.value,
+                    }))}
+                  >
+                    <PolarGrid stroke="rgba(255,255,255,0.12)" />
+                    <PolarAngleAxis dataKey="axis" tick={{ fill: '#94A3B8', fontSize: 10 }} />
+                    <Radar dataKey="score" stroke="#10B981" fill="#10B981" fillOpacity={0.28} strokeWidth={2} />
+                  </RadarChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Resolution Bottleneck + Local AI LLM + Thermals/Noise */}
+              <div className="md:col-span-7 space-y-3">
+                {/* Per-Resolution Bottleneck Matrix */}
+                <div className="p-3.5 rounded-2xl bg-black/35 border border-white/[0.07]">
+                  <div className="text-[10px] font-mono uppercase text-slate-400 mb-2">
+                    {isRu ? 'Баланс CPU / GPU по разрешениям' : 'Resolution-Aware Bottleneck Matrix'}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {diagnostics.resBottlenecks.map((rb) => (
+                      <div key={rb.res} className="p-2 rounded-xl bg-white/[0.03] border border-white/[0.06] text-center">
+                        <div className="text-[10px] font-mono text-slate-400">{rb.res}</div>
+                        <div
+                          className={`font-mono font-bold text-sm mt-0.5 ${
+                            rb.side === 'Balanced' ? 'text-emerald-300' : rb.pct >= 18 ? 'text-rose-300' : 'text-amber-300'
+                          }`}
+                        >
+                          {rb.pct}%
+                        </div>
+                        <div className="text-[9px] text-slate-400">
+                          {rb.side === 'Balanced' ? (isRu ? 'Идеально' : 'Optimal') : `${rb.side} limit`}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Local AI LLM & Thermals */}
+                <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                  <div className="p-3 rounded-2xl bg-black/35 border border-white/[0.07] space-y-1">
+                    <div className="text-[10px] font-mono uppercase text-cyan-400">
+                      {isRu ? 'Локальный ИИ (LLM / Flux)' : 'Local AI (LLM / Flux)'}
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Llama 8B Q4:</span>
+                      <span className="font-mono font-bold text-white">{diagnostics.localAi.llama8bTokSec} tok/s</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Qwen 32B Q4:</span>
+                      <span className="font-mono font-bold text-white">{diagnostics.localAi.qwen32bTokSec} tok/s</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Flux 1024px:</span>
+                      <span className="font-mono font-bold text-emerald-300">{diagnostics.localAi.fluxImgSec}s / img</span>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-black/35 border border-white/[0.07] space-y-1">
+                    <div className="text-[10px] font-mono uppercase text-amber-400 flex items-center gap-1">
+                      <Thermometer className="w-3 h-3" />
+                      {isRu ? 'Тепло, шум и пик ATX 3.1' : 'Thermals, Noise & Spikes'}
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">CPU / GPU:</span>
+                      <span className="font-mono font-bold text-white">{diagnostics.thermals.cpuTempC}°C / {diagnostics.thermals.gpuTempC}°C</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">{isRu ? 'Шум:' : 'Noise:'}</span>
+                      <span className="font-mono font-bold text-white">{diagnostics.thermals.noiseDba} dBA</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">2× Spike:</span>
+                      <span className={`font-mono font-bold ${diagnostics.thermals.atx31Safe ? 'text-emerald-300' : 'text-rose-400'}`}>
+                        {diagnostics.thermals.transientPeakW}W
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 1-Click AI Smart Upgrade Recommendation */}
+            {diagnostics.topUpgrade && (
+              <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-[10px] font-mono uppercase text-emerald-300 font-bold">
+                    {isRu ? 'ИИ-РЕКОМЕНДАЦИЯ АПГРЕЙДА (МАКС. ПРИРОСТ FPS / $)' : 'AI HIGHEST-ROI NEXT UPGRADE'}
+                  </div>
+                  <div className="text-xs font-semibold text-white">
+                    {diagnostics.topUpgrade.targetName}{' '}
+                    <span className="text-emerald-300 font-mono">(+{diagnostics.topUpgrade.fpsGainPct}% FPS)</span>
+                  </div>
+                  <div className="text-[11px] text-slate-300">
+                    {isRu ? diagnostics.topUpgrade.reasonRu : diagnostics.topUpgrade.reasonEn}
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    const up = diagnostics.topUpgrade!;
+                    if (up.partKind === 'cpu') handleSelectCpu(up.targetId);
+                    else handleSelectGpu(up.targetId);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-black font-display font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                >
+                  {isRu ? 'Применить' : 'Apply Upgrade'}
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Engineering Insights List */}
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              {diagnostics.insights.map((ins, idx) => (
+                <div
+                  key={idx}
+                  className={`p-3 rounded-2xl border text-xs ${
+                    ins.severity === 'critical'
+                      ? 'bg-rose-500/10 border-rose-500/35 text-rose-200'
+                      : ins.severity === 'warn'
+                      ? 'bg-amber-500/10 border-amber-500/35 text-amber-200'
+                      : 'bg-white/[0.03] border-white/[0.08] text-slate-300'
+                  }`}
+                >
+                  <div className="font-semibold text-white">{isRu ? ins.titleRu : ins.titleEn}</div>
+                  <div className="text-[11px] opacity-85 mt-0.5 leading-relaxed">
+                    {isRu ? ins.bodyRu : ins.bodyEn}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -1059,15 +1245,13 @@ export const BuilderView: React.FC<Props> = ({
                 </button>
               </div>
 
-              {(gpu.prototype3dId || cpu.prototype3dId) && (
-                <button
-                  onClick={() => onJumpTo3d(gpu.prototype3dId || cpu.prototype3dId)}
-                  className="w-full py-2.5 px-3 rounded-full bg-violet-500/20 hover:bg-violet-500/30 text-xs font-semibold text-violet-200 border border-violet-400/40 transition flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Box className="w-3.5 h-3.5" />
-                  {isRu ? 'Открыть в 3D Лаборатории' : 'Inspect in 3D Hardware Lab'}
-                </button>
-              )}
+              <button
+                onClick={() => onJumpTo3d(`gpu-3d-${gpu.id}`)}
+                className="w-full py-2.5 px-3 rounded-full bg-white/[0.06] hover:bg-white/12 text-xs font-semibold text-white border border-white/15 transition flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Box className="w-3.5 h-3.5 text-emerald-400" />
+                {isRu ? 'Осмотреть сборку в 3D (Sketchfab)' : 'Inspect in 3D Sketchfab Showcase'}
+              </button>
             </div>
           </div>
         </div>

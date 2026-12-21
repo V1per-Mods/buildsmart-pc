@@ -19,9 +19,10 @@ import { GAMES, calculateGameFps } from '../data/games';
 import { GPUS } from '../data/gpus';
 import { CPUS } from '../data/cpus';
 import { formatPrice, resolvePartPriceUsd } from '../data/currencies';
-import { getCpuVisual, getGpuVisual } from '../utils/hardwareVisuals';
+import { SKETCHFAB_CATALOG, getCpuVisual, getGpuVisual } from '../utils/hardwareVisuals';
 import { PcBuild, UserPreferences } from '../types/hardware';
 import { analyzeBuild, autoMatchBuild } from '../utils/autoMatch';
+import { computeSmartDiagnostics } from '../utils/aiEngine';
 import { AnimatedNumber } from './AnimatedNumber';
 
 export type XboxTabId = 'home' | 'builder' | 'fps' | 'compare' | 'lab3d' | 'advisor' | 'garage';
@@ -59,6 +60,7 @@ export const XboxHomeView: React.FC<Props> = ({
 }) => {
   const isRu = prefs.lang === 'ru';
   const analysis = useMemo(() => analyzeBuild(build, prefs), [build, prefs]);
+  const diagnostics = useMemo(() => computeSmartDiagnostics(analysis, prefs), [analysis, prefs]);
   const { cpu, gpu } = analysis.parts;
   const gpuVis = getGpuVisual(gpu);
 
@@ -72,56 +74,58 @@ export const XboxHomeView: React.FC<Props> = ({
       {
         id: 'active-rig',
         title: build.name || 'Active Custom Rig',
-        subtitle: `${cpu.name.replace('AMD ', '').replace('Intel ', '')} • ${gpu.name}`,
-        tag: isRu ? 'АКТИВНАЯ СБОРКА' : 'ACTIVE RIG',
+        subtitle: `${cpu.name} • ${gpu.name}`,
+        tag: isRu ? `АКТИВНАЯ СБОРКА • GRADE ${diagnostics.overallGrade}` : `ACTIVE RIG • GRADE ${diagnostics.overallGrade}`,
         accent: prefs.accentHex,
         wide: true,
         renderUrl: gpuVis.renderUrl,
         priceText: formatPrice(analysis.totalPriceUsd, prefs.currency),
-        badge: `G ${analysis.powerGamerscore.toLocaleString()}`,
+        badge: diagnostics.overallGrade,
         icon: Cpu,
         onActivate: () => onNavigate('builder'),
       },
       {
         id: 'tile-3d',
-        title: isRu ? '3D Разборка (Blender)' : '3D Hardware Lab',
+        title: isRu ? '3D Галерея Sketchfab' : '3D Sketchfab Showcase',
         subtitle: isRu
-          ? 'Все 85+ GPU (ASUS, MSI, Sapphire), CPU, MB, RAM, SSD, БП и корпус'
-          : 'All 85+ GPUs (ASUS, MSI, Sapphire), CPUs, MB, RAM, SSD, PSU & Case',
-        tag: isRu ? '3D ДОСТУПНО НА САЙТЕ' : 'LIVE WEB 3D',
-        accent: '#22C55E',
-        renderUrl: './renders/gpu_rog_astral.png',
-        badge: '3D',
+          ? '360° осмотр NVIDIA FE, AMD Radeon, Intel Arc и всех CPU'
+          : '360° orbit viewer for NVIDIA FE, AMD Radeon, Intel Arc & CPUs',
+        tag: 'SKETCHFAB 360°',
+        accent: '#10B981',
+        renderUrl: SKETCHFAB_CATALOG.nv_rtx50_fe.thumb,
+        badge: '360°',
         icon: Box,
         onActivate: () => onNavigate('lab3d'),
       },
       {
+        id: 'tile-advisor',
+        title: isRu ? 'ИИ-Архитектор ПК' : 'AI PC Architect',
+        subtitle: isRu ? 'Подбор по тексту, LLM расчёт и ROI апгрейды' : 'Natural-language AI builder, LLM speed & ROI upgrades',
+        tag: 'AI ENGINE',
+        accent: '#38BDF8',
+        renderUrl: SKETCHFAB_CATALOG.cpu_am5.thumb,
+        badge: 'AI',
+        icon: Bot,
+        onActivate: () => onNavigate('advisor'),
+      },
+      {
         id: 'tile-fps',
-        title: isRu ? 'FPS Арена' : 'FPS Arena',
-        subtitle: isRu ? '14+ игр • 720p–8K & Ultrawide' : '14+ Games • 720p–8K & Ultrawide',
-        tag: `CS2: ${cs2Fps.avgFps} FPS`,
-        accent: '#00E5FF',
+        title: isRu ? `FPS Арена (${GAMES.length} игр)` : `FPS Arena (${GAMES.length} Games)`,
+        subtitle: isRu ? 'X3D V-Cache, VRAM переполнение, 720p–8K' : 'X3D V-Cache uplift, VRAM spillover & 720p–8K',
+        tag: `1440P AVG: ${diagnostics.avgGaming1440Fps} FPS`,
+        accent: '#06B6D4',
         icon: Gamepad2,
         onActivate: () => onNavigate('fps'),
       },
       {
         id: 'tile-compare',
         title: isRu ? 'Сравнение VS' : 'Compare VS',
-        subtitle: isRu ? 'GPU/CPU + 2D рендеры и бенчмарки' : 'GPU/CPU + 2D Renders & Benchmarks',
-        tag: 'TIER LIST',
+        subtitle: isRu ? `${GPUS.length} видеокарт и ${CPUS.length} процессоров` : `${GPUS.length} GPUs & ${CPUS.length} CPUs head-to-head`,
+        tag: 'BENCHMARKS',
         accent: '#A855F7',
-        renderUrl: './renders/gpu_msi_gaming_x.png',
+        renderUrl: SKETCHFAB_CATALOG.amd_rx9000.thumb,
         icon: Scale,
         onActivate: () => onNavigate('compare'),
-      },
-      {
-        id: 'tile-advisor',
-        title: isRu ? 'AI Подбор' : 'AI Advisor',
-        subtitle: isRu ? 'Оптимальная сборка под любой бюджет' : 'Best Rig for Any Budget',
-        tag: 'SMART AI',
-        accent: '#38BDF8',
-        icon: Bot,
-        onActivate: () => onNavigate('advisor'),
       },
     ];
 
@@ -145,7 +149,7 @@ export const XboxHomeView: React.FC<Props> = ({
     });
 
     return [...coreTiles, ...presetTiles];
-  }, [build, cpu, gpu, gpuVis, analysis, prefs, cs2Fps, isRu]);
+  }, [build, cpu, gpu, gpuVis, analysis, diagnostics, prefs, isRu]);
 
   const [focusedIdx, setFocusedIdx] = useState(0);
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -176,66 +180,60 @@ export const XboxHomeView: React.FC<Props> = ({
     carouselRef.current?.scrollBy({ left: dir * 340, behavior: 'smooth' });
   };
 
-  // Market Pulse Showcase with Blender 2D Renders
   const marketPulse = useMemo(() => {
     const rtx5090 = GPUS.find((g) => g.id === 'rtx-5090')!;
     const rtx5070ti = GPUS.find((g) => g.id === 'rtx-5070-ti')!;
     const rx9070xt = GPUS.find((g) => g.id === 'rx-9070-xt')!;
-    const gtx1080ti = GPUS.find((g) => g.id === 'gtx-1080-ti')!;
-    const r9850 = CPUS.find((c) => c.id === 'r7-9850x3d')!;
+    const arcB580 = GPUS.find((g) => g.id === 'arc-b580')!;
+    const r9800 = CPUS.find((c) => c.id === 'r7-9800x3d')!;
     return [
       {
-        label: 'ROG Astral RTX 5090',
-        sub: '32GB GDDR7 • Quad-Fan',
+        label: 'RTX 5090 Founders Edition',
+        sub: '32GB GDDR7 • 1792 GB/s',
         price: resolvePartPriceUsd(rtx5090, prefs),
         render: getGpuVisual(rtx5090).renderUrl,
-        color: '#14F1D9',
         action: () => {
-          onApplyPreset('r7-9850x3d', 'rtx-5090', 'ROG Astral 5090 Apex');
+          onApplyPreset('r7-9850x3d', 'rtx-5090', 'RTX 5090 FE Flagship');
           onNavigate('builder');
         },
       },
       {
-        label: 'ROG Strix RTX 5070 Ti',
-        sub: '16GB GDDR7 • OC Edition',
+        label: 'RTX 5070 Ti Founders Edition',
+        sub: '16GB GDDR7 • DLSS 4.5',
         price: resolvePartPriceUsd(rtx5070ti, prefs),
         render: getGpuVisual(rtx5070ti).renderUrl,
-        color: '#F43F5E',
         action: () => {
-          onApplyPreset('r7-9800x3d', 'rtx-5070-ti', 'ROG Strix 5070 Ti Rig');
+          onApplyPreset('ultra-7-265k', 'rtx-5070-ti', 'RTX 5070 Ti FE Studio');
           onNavigate('builder');
         },
       },
       {
-        label: 'ASUS PRIME RX 9070 XT',
+        label: 'AMD Radeon RX 9070 XT',
         sub: '16GB GDDR6 • RDNA 4',
         price: resolvePartPriceUsd(rx9070xt, prefs),
         render: getGpuVisual(rx9070xt).renderUrl,
-        color: '#EF4444',
         action: () => {
-          onApplyPreset('r7-9800x3d', 'rx-9070-xt', 'ASUS PRIME 9070 XT Rig');
+          onApplyPreset('r7-9800x3d', 'rx-9070-xt', 'Radeon RX 9070 XT Rig');
           onNavigate('builder');
         },
       },
       {
-        label: 'MSI Gaming X GTX 1080 Ti',
-        sub: '11GB GDDR5X • Twin Frozr VI',
-        price: resolvePartPriceUsd(gtx1080ti, prefs),
-        render: getGpuVisual(gtx1080ti).renderUrl,
-        color: '#E11D48',
+        label: 'Intel Arc B580 Limited',
+        sub: '12GB GDDR6 • XeSS 2',
+        price: resolvePartPriceUsd(arcB580, prefs),
+        render: getGpuVisual(arcB580).renderUrl,
         action: () => {
-          onApplyPreset('xeon-e5-2680v4', 'gtx-1080-ti', 'Classic MSI 1080 Ti Legend');
+          onApplyPreset('r5-7500f', 'arc-b580', 'Intel Arc B580 Value Rig');
           onNavigate('builder');
         },
       },
       {
-        label: 'Ryzen 7 9850X3D',
+        label: 'AMD Ryzen 7 9800X3D',
         sub: '8C/16T • 96MB 3D V-Cache',
-        price: resolvePartPriceUsd(r9850, prefs),
-        render: getCpuVisual(r9850).renderUrl,
-        color: '#F97316',
+        price: resolvePartPriceUsd(r9800, prefs),
+        render: getCpuVisual(r9800).renderUrl,
         action: () => {
-          onApplyPreset('r7-9850x3d', build.gpuId, '9850X3D Gaming Rig');
+          onApplyPreset('r7-9800x3d', build.gpuId, 'Ryzen 9800X3D Studio Rig');
           onNavigate('builder');
         },
       },
@@ -243,109 +241,135 @@ export const XboxHomeView: React.FC<Props> = ({
   }, [prefs, build.gpuId]);
 
   return (
-    <div className="space-y-7 pb-6">
-      {/* ==================== MINIMALIST XBOX HERO STAGE ==================== */}
+    <div className="space-y-8 pb-8">
+      {/* ==================== MATURE EDITORIAL HERO COMMAND CENTER ==================== */}
       <motion.section
         key={activeTile.id}
-        initial={{ opacity: 0.75, y: 6 }}
+        initial={{ opacity: 0.78, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24 }}
-        className="relative rounded-3xl xbox-acrylic p-6 sm:p-8 overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+        transition={{ duration: 0.28, ease: 'easeOut' }}
+        className="relative rounded-3xl glass-panel-glow p-6 sm:p-9 overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-7"
       >
         <div
-          className="absolute inset-0 opacity-20 pointer-events-none transition-all duration-500"
+          className="absolute inset-0 opacity-15 pointer-events-none transition-all duration-500"
           style={{
-            background: `radial-gradient(ellipse at 85% 35%, ${activeTile.accent}, transparent 60%)`,
+            background: `radial-gradient(ellipse at 85% 30%, ${activeTile.accent}, transparent 60%)`,
           }}
         />
 
-        <div className="relative space-y-3 max-w-xl">
-          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-bold tracking-wider uppercase text-slate-300">
+        <div className="relative space-y-3.5 max-w-xl">
+          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold tracking-wider uppercase text-slate-300">
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: activeTile.accent }} />
             <span>{activeTile.tag}</span>
-            <span className="text-slate-500">•</span>
-            <span className="text-emerald-400">December 2026 Catalog • 85+ GPUs</span>
+            <span className="text-slate-600">•</span>
+            <span className="text-slate-400">
+              {GPUS.length} GPUs • {CPUS.length} CPUs • {GAMES.length} Games
+            </span>
           </div>
 
-          <h1 className="font-display font-extrabold text-3xl sm:text-5xl text-white tracking-tight leading-[1.06]">
+          <h1 className="font-display font-bold text-3xl sm:text-5xl text-white tracking-tight leading-[1.05]">
             {activeTile.title}
           </h1>
-          <p className="text-sm text-slate-300 leading-relaxed">{activeTile.subtitle}</p>
+          <p className="text-sm text-slate-300/90 leading-relaxed">{activeTile.subtitle}</p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <motion.button
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
               onClick={activeTile.onActivate}
-              className="px-6 py-2.5 rounded-full font-display font-bold text-sm text-black flex items-center gap-2 shadow-lg transition cursor-pointer"
+              className="px-6 py-2.5 rounded-xl font-display font-bold text-sm text-black flex items-center gap-2 shadow-lg transition cursor-pointer"
               style={{ backgroundColor: activeTile.accent }}
             >
               <Play className="w-4 h-4 fill-current" />
-              {isRu ? 'Открыть' : 'Launch'}
+              {isRu ? 'Открыть модуль' : 'Open Workspace'}
             </motion.button>
 
             <button
-              onClick={onOpenGuide}
-              className="px-4 py-2.5 rounded-full text-xs font-semibold text-slate-200 bg-white/10 hover:bg-white/15 border border-white/15 flex items-center gap-1.5 transition cursor-pointer"
+              onClick={() => onNavigate('advisor')}
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 flex items-center gap-1.5 transition cursor-pointer"
             >
-              <Sliders className="w-3.5 h-3.5 text-emerald-300" />
-              {isRu ? 'Настройки (G)' : 'Guide (G)'}
+              <Bot className="w-3.5 h-3.5 text-emerald-400" />
+              {isRu ? 'ИИ-Архитектор' : 'AI Architect'}
+            </button>
+
+            <button
+              onClick={onOpenGuide}
+              className="px-4 py-2.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5 text-slate-400" />
+              {isRu ? 'Настройки (G)' : 'Settings (G)'}
             </button>
           </div>
         </div>
 
-        {/* Clean Visual Hero Render + Active Rig Price */}
+        {/* Visual Preview + Live AI Telemetry Card */}
         <div className="relative flex items-center gap-5 shrink-0">
           {activeTile.renderUrl && (
-            <motion.img
+            <motion.div
               key={activeTile.renderUrl}
-              initial={{ opacity: 0, scale: 0.92, y: 6 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ duration: 0.35 }}
-              src={activeTile.renderUrl}
-              alt={activeTile.title}
-              className="hidden sm:block w-56 h-36 object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.85)]"
-            />
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.3 }}
+              className="hidden sm:block w-56 h-36 rounded-2xl overflow-hidden border border-white/12 bg-black/50 shadow-2xl"
+            >
+              <img
+                src={activeTile.renderUrl}
+                alt={activeTile.title}
+                className="w-full h-full object-cover"
+              />
+            </motion.div>
           )}
 
-          <div className="p-4 rounded-2xl bg-black/45 border border-white/10 min-w-[175px]">
-            <div className="text-[10px] font-mono uppercase text-slate-400">
-              {isRu ? 'Активная сборка' : 'Active Rig Total'}
+          <div className="p-4 rounded-2xl bg-black/50 border border-white/10 min-w-[195px] space-y-2">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-400">
+              <span>{isRu ? 'Активная сборка' : 'Active Rig'}</span>
+              <span className="text-emerald-300 font-bold">Grade {diagnostics.overallGrade}</span>
             </div>
-            <div className="font-mono font-extrabold text-2xl text-emerald-300 mt-1">
+            <div className="font-mono font-bold text-2xl text-white">
               <AnimatedNumber
                 value={analysis.totalPriceUsd}
                 formatter={(v) => formatPrice(v, prefs.currency)}
               />
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-1">
-              CS2 {cs2Fps.avgFps} FPS • {analysis.estimatedWatts}W
+            <div className="text-[11px] font-mono text-slate-400 space-y-0.5 pt-1 border-t border-white/8">
+              <div className="flex justify-between">
+                <span>CS2 1440p:</span>
+                <span className="text-emerald-300">{cs2Fps.avgFps} FPS</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Llama 8B:</span>
+                <span className="text-cyan-300">{diagnostics.localAi.llama8bTokSec} tok/s</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Load / Noise:</span>
+                <span className="text-slate-200">{analysis.estimatedWatts}W • {diagnostics.thermals.noiseDba} dBA</span>
+              </div>
             </div>
           </div>
         </div>
       </motion.section>
 
-      {/* ==================== XBOX FLOATING TILE STRIP ==================== */}
+      {/* ==================== WORKSPACE MODULES & PRESETS CAROUSEL ==================== */}
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <div className="text-xs font-mono uppercase tracking-widest text-slate-400">
-            {isRu ? 'Плитки BuildSmart (← → / Enter)' : 'Dashboard Tiles (← → / Enter)'}
+            {isRu ? 'Рабочие модули и готовые конфигурации' : 'Workspaces & Reference Configurations'}
           </div>
           <div className="flex items-center gap-1.5">
-            <button onClick={() => scrollCarousel(-1)} className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer">
+            <button onClick={() => scrollCarousel(-1)} className="p-1.5 rounded-xl bg-white/[0.06] hover:bg-white/15 text-white cursor-pointer transition">
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <button onClick={() => scrollCarousel(1)} className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer">
+            <button onClick={() => scrollCarousel(1)} className="p-1.5 rounded-xl bg-white/[0.06] hover:bg-white/15 text-white cursor-pointer transition">
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        <div ref={carouselRef} className="flex items-end gap-4 overflow-x-auto pt-4 pb-4 px-2 snap-x">
+        <div ref={carouselRef} className="flex items-stretch gap-3.5 overflow-x-auto pt-2 pb-3 px-1 snap-x">
           {tiles.map((tile, idx) => {
             const Icon = tile.icon;
             const isFocused = idx === focusedIdx;
-            const widthClass = tile.wide ? 'w-[300px] sm:w-[330px] h-[196px]' : 'w-[195px] sm:w-[210px] h-[174px]';
+            const widthClass = tile.wide ? 'w-[300px] sm:w-[320px] h-[182px]' : 'w-[205px] sm:w-[218px] h-[182px]';
 
             return (
               <motion.button
@@ -353,42 +377,26 @@ export const XboxHomeView: React.FC<Props> = ({
                 onMouseEnter={() => setFocusedIdx(idx)}
                 onFocus={() => setFocusedIdx(idx)}
                 onClick={tile.onActivate}
-                animate={
-                  prefs.floatIntensity === 'calm'
-                    ? { y: isFocused ? -8 : 0, scale: isFocused ? 1.04 : 1 }
-                    : {
-                        y: isFocused ? [-10, -14, -10] : [0, -4, 0],
-                        scale: isFocused ? 1.04 : 1,
-                      }
-                }
-                transition={
-                  prefs.floatIntensity === 'calm'
-                    ? { type: 'spring', stiffness: 300, damping: 24 }
-                    : {
-                        y: { duration: 3.6 + (idx % 4) * 0.5, repeat: Infinity, ease: 'easeInOut' },
-                        scale: { type: 'spring', stiffness: 320, damping: 24 },
-                      }
-                }
+                whileHover={{ y: -4 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 26 }}
                 className={`snap-start shrink-0 ${widthClass} rounded-2xl xbox-tile p-4 text-left flex flex-col justify-between relative overflow-hidden cursor-pointer ${
                   isFocused ? 'xbox-tile-focused' : ''
                 }`}
               >
-                <div
-                  className="absolute inset-0 opacity-20 pointer-events-none"
-                  style={{ background: `linear-gradient(145deg, ${tile.accent}55 0%, transparent 65%)` }}
-                />
-
                 <div className="relative flex items-start justify-between gap-2">
                   {tile.renderUrl ? (
-                    <img
-                      src={tile.renderUrl}
-                      alt={tile.title}
-                      className="h-14 w-24 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)]"
-                    />
+                    <div className="h-14 w-24 rounded-xl overflow-hidden border border-white/10 bg-black/50">
+                      <img
+                        src={tile.renderUrl}
+                        alt={tile.title}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
                   ) : (
                     <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center"
-                      style={{ backgroundColor: `${tile.accent}25`, color: tile.accent }}
+                      className="w-10 h-10 rounded-xl flex items-center justify-center border border-white/10"
+                      style={{ backgroundColor: `${tile.accent}18`, color: tile.accent }}
                     >
                       <Icon className="w-5 h-5" />
                     </div>
@@ -396,8 +404,12 @@ export const XboxHomeView: React.FC<Props> = ({
 
                   {tile.badge && (
                     <span
-                      className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
-                      style={{ backgroundColor: `${tile.accent}25`, color: tile.accent }}
+                      className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border"
+                      style={{
+                        backgroundColor: `${tile.accent}18`,
+                        borderColor: `${tile.accent}44`,
+                        color: tile.accent,
+                      }}
                     >
                       {tile.badge}
                     </span>
@@ -408,10 +420,8 @@ export const XboxHomeView: React.FC<Props> = ({
                   <div className="font-display font-bold text-sm text-white leading-tight truncate">
                     {tile.title}
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-400 truncate">
-                      {tile.priceText || tile.subtitle}
-                    </span>
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {tile.priceText || tile.subtitle}
                   </div>
                 </div>
               </motion.button>
@@ -420,14 +430,14 @@ export const XboxHomeView: React.FC<Props> = ({
         </div>
       </section>
 
-      {/* ==================== ROZETKA DEC 2026 MARKET PULSE (2D BLENDER RENDERS) ==================== */}
+      {/* ==================== MARKET PULSE (FOUNDERS EDITION & FLAGSHIPS) ==================== */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-slate-400">
             <TrendingUp className="w-4 h-4 text-emerald-400" />
             {isRu ? 'Актуальные модели • Декабрь 2026' : 'Featured Hardware • Dec 2026'}
           </div>
-          <span className="text-[11px] font-mono text-slate-400">
+          <span className="text-[11px] font-mono text-slate-500">
             DDR5 32GB: {formatPrice(663, prefs.currency)} • 2TB NVMe: {formatPrice(531, prefs.currency)}
           </span>
         </div>
@@ -436,25 +446,27 @@ export const XboxHomeView: React.FC<Props> = ({
           {marketPulse.map((card) => (
             <motion.button
               key={card.label}
-              whileHover={{ y: -5, scale: 1.02 }}
+              whileHover={{ y: -4 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 24 }}
               onClick={card.action}
               className="xbox-tile rounded-2xl p-3.5 text-left flex flex-col justify-between space-y-2.5 cursor-pointer"
             >
-              <div className="h-20 w-full rounded-xl bg-black/45 border border-white/5 flex items-center justify-center">
+              <div className="h-24 w-full rounded-xl bg-black/50 border border-white/[0.07] overflow-hidden">
                 <img
                   src={card.render}
                   alt={card.label}
-                  className="w-[86%] h-[86%] object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.85)]"
+                  loading="lazy"
+                  className="w-full h-full object-cover"
                 />
               </div>
 
               <div>
-                <div className="font-display font-bold text-xs text-white truncate">{card.label}</div>
+                <div className="font-display font-semibold text-xs text-white truncate">{card.label}</div>
                 <div className="flex items-center justify-between mt-1">
-                  <span className="font-mono font-extrabold text-base text-emerald-300">
+                  <span className="font-mono font-bold text-base text-emerald-300">
                     {formatPrice(card.price, prefs.currency)}
                   </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
                 </div>
                 <div className="text-[10px] font-mono text-slate-500 mt-0.5">{card.sub}</div>
               </div>
